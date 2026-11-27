@@ -65,6 +65,7 @@ typedef struct {
   bufsize_t pos;
   int block_offset;
   cmark_node *source;
+  cmark_node *source_positions;
   int column_offset;
   cmark_reference_map *refmap;
   cmark_footnote_map *footnote_map;
@@ -223,6 +224,7 @@ static void subject_from_buf(cmark_mem *mem, int line_number, int block_offset, 
   e->pos = 0;
   e->block_offset = block_offset;
   e->source = NULL;
+  e->source_positions = NULL;
   e->column_offset = 0;
   e->refmap = refmap;
   e->footnote_map = footnote_map;
@@ -353,13 +355,12 @@ static void adjust_subj_node_newlines(subject *subj, cmark_node *node, int match
 // `subj->input`, given that `subj->line` and `subj->column_offset` are accurate
 // for byte offset `from` (with `from <= off`).
 //
-// When the span crosses one or more newlines the byte lies on a continuation
-// line, whose column is measured from the start of that line's content plus
-// `block_offset` -- the width of the container prefix the block layer stripped.
-// That matches what the enclosing paragraph reports for the same position, and
-// what a consumer mapping these coordinates back onto the original text needs.
+// Prefer the original-source map: continuation lines can have different
+// container-prefix widths. The arithmetic fallback covers unmapped bytes.
 static void subj_line_column_at(subject *subj, bufsize_t from, bufsize_t off,
                                 int *p_line, int *p_column) {
+  if (cmark_node_source_position(subj->source_positions, off, p_line, p_column))
+    return;
   int since_newline = 0;
   // `off` may sit just before `from` (a shortcut reference link rewinds
   // `subj->pos` to the byte after `]`); such a byte is necessarily on the
@@ -1681,6 +1682,12 @@ match:
   inl->as.link.title = title;
   inl->as.link.width = width;
   inl->as.link.height = height;
+  if (ref) {
+    inl->as.link.reference_url_start_line = ref->url_start_line;
+    inl->as.link.reference_url_start_column = ref->url_start_column;
+    inl->as.link.reference_url_end_line = ref->url_end_line;
+    inl->as.link.reference_url_end_column = ref->url_end_column;
+  }
   if (!is_image)
     cmark_node_set_syntax(inl, subj->source, subj->input.data, subj->input.len,
                           opener->position - 1, opener->position,
@@ -1707,6 +1714,9 @@ match:
   // image may legally span several lines.
   inl->start_line = opener->inl_text->start_line;
   inl->start_column = opener->inl_text->start_column;
+  cmark_node_source_position(subj->source_positions,
+                             opener->position - (is_image ? 2 : 1),
+                             &inl->start_line, &inl->start_column);
   subj_line_column_at(subj, after_link_text_pos, subj->pos - 1, &inl->end_line,
                       &inl->end_column);
   // The destination, title and reference label are consumed by scanners, not by
@@ -2793,6 +2803,7 @@ void cmark_parse_inlines(cmark_mem *mem, cmark_node *parent,
   subject_from_buf(mem, content_line, parent->start_column - 1 + internal_offset,
                    &subj, &content, refmap, footnote_map);
   subj.source = (options & CMARK_OPT_SOURCE_SYNTAX) ? parent : NULL;
+  subj.source_positions = parent;
   cmark_chunk_rtrim(&subj.input);
   subj.unescape_table_pipes = parent->type == CMARK_NODE_TABLE_CELL &&
                               (options & CMARK_OPT_VIEWER_COMPAT);
@@ -2839,7 +2850,8 @@ static void spnl(subject *subj) {
 // after reference is parsed.
 bufsize_t cmark_parse_reference_inline(cmark_mem *mem, cmark_chunk *input,
                                        cmark_reference_map *refmap,
-                                       bufsize_t *url_start, bufsize_t *url_end) {
+                                       bufsize_t *url_start, bufsize_t *url_end,
+                                       cmark_reference **reference) {
   subject subj;
 
   cmark_chunk lab;
@@ -2857,6 +2869,7 @@ bufsize_t cmark_parse_reference_inline(cmark_mem *mem, cmark_chunk *input,
   if (url_end) {
     *url_end = 0;
   }
+  *reference = NULL;
   subject_from_buf(mem, -1, 0, &subj, input, NULL, NULL);
 
   // parse label:
@@ -2907,7 +2920,7 @@ bufsize_t cmark_parse_reference_inline(cmark_mem *mem, cmark_chunk *input,
     }
   }
   // insert reference into refmap
-  cmark_reference_create(refmap, &lab, &url, &title);
+  *reference = cmark_reference_create(refmap, &lab, &url, &title);
   if (url_start) {
     *url_start = starturl;
   }

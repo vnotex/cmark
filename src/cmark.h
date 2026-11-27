@@ -435,6 +435,22 @@ CMARK_EXPORT int cmark_node_get_url_start_column(cmark_node *node);
 CMARK_EXPORT int cmark_node_get_url_end_line(cmark_node *node);
 CMARK_EXPORT int cmark_node_get_url_end_column(cmark_node *node);
 
+/** Raw destination of the effective definition selected for a reference-style
+    link or image. Coordinates are original-source 1-based lines and UTF-8 byte
+    columns, with an inclusive end. Angle delimiters, escapes and entities are
+    included. Container prefixes are accounted for separately on each line.
+
+    Recorded regardless of CMARK_OPT_SOURCEPOS and CMARK_OPT_SOURCE_SYNTAX.
+    All uses of the same definition have the same span; unused and shadowed
+    definitions are not exposed through a use. Returns 0 for inline links,
+    unresolved references, other node types, or an unavailable destination.
+    The existing inline destination getters remain separate and unchanged.
+ */
+CMARK_EXPORT int cmark_node_get_reference_url_start_line(cmark_node *node);
+CMARK_EXPORT int cmark_node_get_reference_url_start_column(cmark_node *node);
+CMARK_EXPORT int cmark_node_get_reference_url_end_line(cmark_node *node);
+CMARK_EXPORT int cmark_node_get_reference_url_end_column(cmark_node *node);
+
 /** Returns the literal "on enter" text for a custom 'node', or
     an empty string if no on_enter is set.  Returns NULL if called
     on a non-custom node.

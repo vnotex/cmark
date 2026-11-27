@@ -98,6 +98,12 @@ typedef struct {
   int url_start_column;
   int url_end_line;
   int url_end_column;
+  /* Original-source destination of the selected reference definition. Kept
+   * separate from inline URL positions; copied before the refmap is freed. */
+  int reference_url_start_line;
+  int reference_url_start_column;
+  int reference_url_end_line;
+  int reference_url_end_column;
 } cmark_link;
 
 typedef struct {
@@ -199,6 +205,8 @@ struct cmark_node {
 void cmark_node_add_source_map(cmark_node *node, bufsize_t offset,
                                bufsize_t length, int line, int column);
 void cmark_node_drop_source_map(cmark_node *node, bufsize_t length);
+int cmark_node_source_position(cmark_node *source, bufsize_t offset,
+                                int *line, int *column);
 void cmark_node_set_syntax(cmark_node *node, cmark_node *source,
                            const unsigned char *data, bufsize_t length,
                            bufsize_t start, bufsize_t open_end,

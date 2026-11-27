@@ -20,6 +20,7 @@ struct cmark_parser {
   struct cmark_node *root;
   struct cmark_node *current;
   int line_number;
+  int first_line_offset; // UTF-8 BOM bytes omitted from the parser's line buffer.
   bufsize_t offset;
   bufsize_t column;
   bufsize_t first_nonspace;

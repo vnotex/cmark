@@ -14,6 +14,10 @@ struct cmark_reference {
   unsigned char *title;
   unsigned int age;
   unsigned int size;
+  int url_start_line;
+  int url_start_column;
+  int url_end_line;
+  int url_end_column;
 };
 
 typedef struct cmark_reference cmark_reference;
@@ -33,8 +37,8 @@ cmark_reference_map *cmark_reference_map_new(cmark_mem *mem);
 void cmark_reference_map_free(cmark_reference_map *map);
 cmark_reference *cmark_reference_lookup(cmark_reference_map *map,
                                         cmark_chunk *label);
-void cmark_reference_create(cmark_reference_map *map, cmark_chunk *label,
-                            cmark_chunk *url, cmark_chunk *title);
+cmark_reference *cmark_reference_create(cmark_reference_map *map, cmark_chunk *label,
+                                         cmark_chunk *url, cmark_chunk *title);
 
 #ifdef __cplusplus
 }

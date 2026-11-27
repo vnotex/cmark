@@ -44,14 +44,14 @@ static unsigned char *normalize_reference(cmark_mem *mem, cmark_chunk *ref) {
   return result;
 }
 
-void cmark_reference_create(cmark_reference_map *map, cmark_chunk *label,
-                            cmark_chunk *url, cmark_chunk *title) {
+cmark_reference *cmark_reference_create(cmark_reference_map *map, cmark_chunk *label,
+                                         cmark_chunk *url, cmark_chunk *title) {
   cmark_reference *ref;
   unsigned char *reflabel = normalize_reference(map->mem, label);
 
   /* empty reference name, or composed from only whitespace */
   if (reflabel == NULL)
-    return;
+    return NULL;
 
   assert(map->sorted == NULL);
 
@@ -69,6 +69,7 @@ void cmark_reference_create(cmark_reference_map *map, cmark_chunk *label,
 
   map->refs = ref;
   map->size++;
+  return ref;
 }
 
 static int

@@ -18,7 +18,8 @@ void cmark_parse_inlines(cmark_mem *mem, cmark_node *parent,
 
 bufsize_t cmark_parse_reference_inline(cmark_mem *mem, cmark_chunk *input,
                                        cmark_reference_map *refmap,
-                                       bufsize_t *url_start, bufsize_t *url_end);
+                                       bufsize_t *url_start, bufsize_t *url_end,
+                                       cmark_reference **reference);
 
 #ifdef __cplusplus
 }

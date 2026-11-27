@@ -762,6 +762,22 @@ int cmark_node_get_url_end_column(cmark_node *node) {
   return S_is_link_like(node) ? node->as.link.url_end_column : 0;
 }
 
+int cmark_node_get_reference_url_start_line(cmark_node *node) {
+  return S_is_link_like(node) ? node->as.link.reference_url_start_line : 0;
+}
+
+int cmark_node_get_reference_url_start_column(cmark_node *node) {
+  return S_is_link_like(node) ? node->as.link.reference_url_start_column : 0;
+}
+
+int cmark_node_get_reference_url_end_line(cmark_node *node) {
+  return S_is_link_like(node) ? node->as.link.reference_url_end_line : 0;
+}
+
+int cmark_node_get_reference_url_end_column(cmark_node *node) {
+  return S_is_link_like(node) ? node->as.link.reference_url_end_column : 0;
+}
+
 const char *cmark_node_get_on_enter(cmark_node *node) {
   if (node == NULL) {
     return NULL;
@@ -907,6 +923,21 @@ static int source_map_index(cmark_node *source, bufsize_t offset) {
       last = mid;
   }
   return first - 1;
+}
+
+int cmark_node_source_position(cmark_node *source, bufsize_t offset,
+                                int *line, int *column) {
+  if (!source)
+    return 0;
+  int index = source_map_index(source, offset);
+  if (index < 0)
+    return 0;
+  const cmark_source_map *entry = &source->source_map[index];
+  if (offset >= entry->offset + entry->length)
+    return 0;
+  *line = entry->line;
+  *column = entry->column + offset - entry->offset;
+  return 1;
 }
 
 void cmark_node_set_syntax(cmark_node *node, cmark_node *source,

@@ -1359,6 +1359,204 @@ static void multiline_link_source_pos(test_batch_runner *runner) {
   cmark_node_free(doc);
 }
 
+typedef struct {
+  const char *use;
+  const char *url;
+  const char *definition; // NULL for inline destinations.
+  const char *destination; // NULL for an empty inline destination.
+  cmark_node_type type;
+} note_link_expectation;
+
+static void source_byte_position(const char *source, const char *byte,
+                                  int *line, int *column) {
+  *line = 1;
+  *column = 1;
+  for (const char *pos = source; pos < byte; ++pos) {
+    if (*pos == '\r' || *pos == '\n') {
+      if (*pos == '\r' && pos + 1 < byte && pos[1] == '\n')
+        ++pos;
+      ++*line;
+      *column = 1;
+    } else {
+      ++*column;
+    }
+  }
+}
+
+static void check_note_link_spans(test_batch_runner *runner, const char *markdown,
+                                   const note_link_expectation *expected,
+                                   size_t count, const char *description) {
+  const int options[] = {CMARK_OPT_DEFAULT, CMARK_OPT_SOURCEPOS,
+                         CMARK_OPT_SOURCE_SYNTAX,
+                         CMARK_OPT_SOURCEPOS | CMARK_OPT_SOURCE_SYNTAX};
+  for (size_t option = 0; option < sizeof(options) / sizeof(options[0]); ++option) {
+    // parse_document frees its parser/refmap before any getter is called.
+    cmark_node *doc = cmark_parse_document(markdown, strlen(markdown), options[option]);
+    cmark_iter *iter = cmark_iter_new(doc);
+    const char *next_use = strstr(markdown, "Uses:");
+    size_t found = 0;
+    cmark_event_type event;
+    while ((event = cmark_iter_next(iter)) != CMARK_EVENT_DONE) {
+      cmark_node *node = cmark_iter_get_node(iter);
+      cmark_node_type type = cmark_node_get_type(node);
+      if (event != CMARK_EVENT_ENTER ||
+          (type != CMARK_NODE_LINK && type != CMARK_NODE_IMAGE))
+        continue;
+      OK(runner, found < count, "%s: no extra resolved uses", description);
+      if (found >= count)
+        continue;
+      const note_link_expectation *want = &expected[found++];
+      const char *use = next_use ? strstr(next_use, want->use) : NULL;
+      OK(runner, use != NULL, "%s: expected use exists", description);
+      if (!use)
+        continue;
+      next_use = use + strlen(want->use);
+      INT_EQ(runner, type, want->type, "%s: use kind", description);
+      STR_EQ(runner, cmark_node_get_url(node), want->url,
+             "%s: parser-resolved URL", description);
+      int line, column;
+      source_byte_position(markdown, use, &line, &column);
+      INT_EQ(runner, cmark_node_get_start_line(node), line, "%s: use start line", description);
+      INT_EQ(runner, cmark_node_get_start_column(node), column,
+             "%s: use start byte column", description);
+      source_byte_position(markdown, next_use - 1, &line, &column);
+      INT_EQ(runner, cmark_node_get_end_line(node), line, "%s: use end line", description);
+      INT_EQ(runner, cmark_node_get_end_column(node), column,
+             "%s: use end byte column", description);
+
+      int start_line = 0, start_column = 0, end_line = 0, end_column = 0;
+      if (want->destination) {
+        const char *origin = want->definition ? strstr(markdown, want->definition) : use;
+        const char *destination = origin ? strstr(origin, want->destination) : NULL;
+        OK(runner, destination != NULL, "%s: expected raw destination exists", description);
+        if (!destination)
+          continue;
+        source_byte_position(markdown, destination, &start_line, &start_column);
+        source_byte_position(markdown, destination + strlen(want->destination) - 1,
+                             &end_line, &end_column);
+      }
+      INT_EQ(runner, cmark_node_get_reference_url_start_line(node),
+             want->definition ? start_line : 0, "%s: reference start line", description);
+      INT_EQ(runner, cmark_node_get_reference_url_start_column(node),
+             want->definition ? start_column : 0, "%s: reference start column", description);
+      INT_EQ(runner, cmark_node_get_reference_url_end_line(node),
+             want->definition ? end_line : 0, "%s: reference end line", description);
+      INT_EQ(runner, cmark_node_get_reference_url_end_column(node),
+             want->definition ? end_column : 0, "%s: reference end column", description);
+      INT_EQ(runner, cmark_node_get_url_start_line(node),
+             want->definition ? 0 : start_line, "%s: inline start line", description);
+      INT_EQ(runner, cmark_node_get_url_start_column(node),
+             want->definition ? 0 : start_column, "%s: inline start column", description);
+      INT_EQ(runner, cmark_node_get_url_end_line(node),
+             want->definition ? 0 : end_line, "%s: inline end line", description);
+      INT_EQ(runner, cmark_node_get_url_end_column(node),
+             want->definition ? 0 : end_column, "%s: inline end column", description);
+    }
+    INT_EQ(runner, (int)found, (int)count, "%s: resolved use count", description);
+    cmark_iter_free(iter);
+    cmark_node_free(doc);
+  }
+}
+
+static void effective_reference_destination_pos(test_batch_runner *runner) {
+  {
+    static const char markdown[] =
+        "[unused]: same.md\n"
+        "[r]: same.md \"first definition\"\n"
+        "[R]: shadow.md\n"
+        "[other]: same.md\n"
+        "Uses: [full][r] [r][] [r] ![picture][r] [different][other]\n"
+        "[missing] `[example][r]` <a href=\"same.md\">HTML</a> [[wiki]]\n";
+    static const note_link_expectation expected[] = {
+        {"[full][r]", "same.md", "[r]:", "same.md", CMARK_NODE_LINK},
+        {"[r][]", "same.md", "[r]:", "same.md", CMARK_NODE_LINK},
+        {"[r]", "same.md", "[r]:", "same.md", CMARK_NODE_LINK},
+        {"![picture][r]", "same.md", "[r]:", "same.md", CMARK_NODE_IMAGE},
+        {"[different][other]", "same.md", "[other]:", "same.md", CMARK_NODE_LINK},
+    };
+    check_note_link_spans(runner, markdown, expected, sizeof(expected) / sizeof(expected[0]),
+                          "effective definitions and shared image uses");
+  }
+  {
+    static const char markdown[] =
+        "> - [r]:\r\n"
+        ">     <a\\_b&amp;c%20d.md#fragment>\r\n"
+        ">   \"title\r\n"
+        ">      continuation\"\r\n"
+        ">   Uses: [full][r] ![picture][r]\r\n";
+    static const note_link_expectation expected[] = {
+        {"[full][r]", "a_b&c%20d.md#fragment", "[r]:",
+         "<a\\_b&amp;c%20d.md#fragment>", CMARK_NODE_LINK},
+        {"![picture][r]", "a_b&c%20d.md#fragment", "[r]:",
+         "<a\\_b&amp;c%20d.md#fragment>", CMARK_NODE_IMAGE},
+    };
+    check_note_link_spans(runner, markdown, expected, sizeof(expected) / sizeof(expected[0]),
+                          "list and quote continuation prefixes with CRLF");
+  }
+  {
+    static const char markdown[] =
+        "\xef\xbb\xbf[r]: <\xe7\xac\x94\xe8\xae\xb0%20a\\_b&amp;c.md#part>\r\n"
+        "[r]: shadow.md\r\n"
+        "Uses: \xe4\xbd\xa0 [full][r] [r][] ![picture][r]\r\n";
+    static const note_link_expectation expected[] = {
+        {"[full][r]", "\xe7\xac\x94\xe8\xae\xb0%20a_b&c.md#part", "[r]:",
+         "<\xe7\xac\x94\xe8\xae\xb0%20a\\_b&amp;c.md#part>", CMARK_NODE_LINK},
+        {"[r][]", "\xe7\xac\x94\xe8\xae\xb0%20a_b&c.md#part", "[r]:",
+         "<\xe7\xac\x94\xe8\xae\xb0%20a\\_b&amp;c.md#part>", CMARK_NODE_LINK},
+        {"![picture][r]", "\xe7\xac\x94\xe8\xae\xb0%20a_b&c.md#part", "[r]:",
+         "<\xe7\xac\x94\xe8\xae\xb0%20a\\_b&amp;c.md#part>", CMARK_NODE_IMAGE},
+    };
+    check_note_link_spans(runner, markdown, expected, sizeof(expected) / sizeof(expected[0]),
+                          "BOM and Unicode byte coordinates");
+  }
+  {
+    static const char markdown[] =
+        ">[Long\n"
+        ">    Label]:\n"
+        "> <target.md>\n"
+        ">Uses: [full][long label] [Long Label][] [long label]\n";
+    static const note_link_expectation expected[] = {
+        {"[full][long label]", "target.md", "[Long\n", "<target.md>", CMARK_NODE_LINK},
+        {"[Long Label][]", "target.md", "[Long\n", "<target.md>", CMARK_NODE_LINK},
+        {"[long label]", "target.md", "[Long\n", "<target.md>", CMARK_NODE_LINK},
+    };
+    check_note_link_spans(runner, markdown, expected, sizeof(expected) / sizeof(expected[0]),
+                          "multiline normalized labels and unequal quote prefixes");
+  }
+  {
+    static const char markdown[] =
+        "\xef\xbb\xbfUses: [inline](<a\\_b&amp;c%20d.md>) []() [angle](<>)\n"
+        "> Uses: ![image](a\\_b.md) [multi\n"
+        ">line](\n"
+        ">   <target.md> \"title\n"
+        ">continued\") [empty][r]\n"
+        "\n"
+        "[r]: <>\n";
+    static const note_link_expectation expected[] = {
+        {"[inline](<a\\_b&amp;c%20d.md>)", "a_b&c%20d.md", NULL,
+         "<a\\_b&amp;c%20d.md>", CMARK_NODE_LINK},
+        {"[]()", "", NULL, NULL, CMARK_NODE_LINK},
+        {"[angle](<>)", "", NULL, "<>", CMARK_NODE_LINK},
+        {"![image](a\\_b.md)", "a_b.md", NULL, "a\\_b.md", CMARK_NODE_IMAGE},
+        {"[multi\n>line](\n>   <target.md> \"title\n>continued\")", "target.md", NULL,
+         "<target.md>", CMARK_NODE_LINK},
+        {"[empty][r]", "", "[r]:", "<>", CMARK_NODE_LINK},
+    };
+    check_note_link_spans(runner, markdown, expected, sizeof(expected) / sizeof(expected[0]),
+                          "inline semantics stay separate from reference spans");
+  }
+  INT_EQ(runner, cmark_node_get_reference_url_start_line(NULL), 0, "NULL reference start line");
+  INT_EQ(runner, cmark_node_get_reference_url_start_column(NULL), 0, "NULL reference start column");
+  INT_EQ(runner, cmark_node_get_reference_url_end_line(NULL), 0, "NULL reference end line");
+  INT_EQ(runner, cmark_node_get_reference_url_end_column(NULL), 0, "NULL reference end column");
+  cmark_node *text = cmark_node_new(CMARK_NODE_TEXT);
+  INT_EQ(runner, cmark_node_get_reference_url_start_line(text), 0, "non-link reference start line");
+  INT_EQ(runner, cmark_node_get_reference_url_start_column(text), 0, "non-link reference start column");
+  INT_EQ(runner, cmark_node_get_reference_url_end_line(text), 0, "non-link reference end line");
+  INT_EQ(runner, cmark_node_get_reference_url_end_column(text), 0, "non-link reference end column");
+  cmark_node_free(text);
+}
+
 int main(void) {
   int retval;
   test_batch_runner *runner = test_batch_runner_new();
@@ -1393,6 +1591,7 @@ int main(void) {
   no_extensions(runner);
   image_size_and_url_pos(runner);
   multiline_link_source_pos(runner);
+  effective_reference_destination_pos(runner);
 
   test_print_summary(runner);
   retval = test_ok(runner) ? 0 : 1;

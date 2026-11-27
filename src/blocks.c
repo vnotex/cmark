@@ -215,15 +215,16 @@ static void add_line(cmark_chunk *ch, cmark_parser *parser, cmark_node *node) {
       cmark_strbuf_putc(&parser->content, ' ');
     }
   }
-  if ((parser->options & CMARK_OPT_SOURCE_SYNTAX) &&
-      (contains_inlines(S_type(node)) ||
-       (S_type(node) == CMARK_NODE_FORMULA_BLOCK && node->as.formula.viewer &&
-        node->as.formula.require_closer))) {
+  if (contains_inlines(S_type(node)) ||
+      ((parser->options & CMARK_OPT_SOURCE_SYNTAX) &&
+       S_type(node) == CMARK_NODE_FORMULA_BLOCK && node->as.formula.viewer &&
+       node->as.formula.require_closer)) {
     bufsize_t end = ch->len;
     while (end > parser->offset && S_is_line_end_char(ch->data[end - 1]))
       --end;
-    cmark_node_add_source_map(node, parser->content.size, end - parser->offset,
-                              parser->line_number, parser->offset + 1);
+    cmark_node_add_source_map(
+        node, parser->content.size, end - parser->offset, parser->line_number,
+        parser->offset + 1 + (parser->line_number == 1 ? parser->first_line_offset : 0));
   }
   cmark_strbuf_put(&parser->content, ch->data + parser->offset,
                    ch->len - parser->offset);
@@ -276,12 +277,29 @@ static bool resolve_reference_link_definitions(cmark_parser *parser, cmark_node 
   bufsize_t pos;
   bufsize_t url_start;
   bufsize_t url_end;
+  cmark_reference *reference;
   cmark_strbuf *node_content = &parser->content;
   cmark_chunk chunk = {node_content->ptr, node_content->size};
   while (chunk.len && chunk.data[0] == '[' &&
          (pos = cmark_parse_reference_inline(parser->mem, &chunk,
-                                             parser->refmap, &url_start, &url_end))) {
+                                             parser->refmap, &url_start, &url_end,
+                                             &reference))) {
     bufsize_t line_start = 0;
+    // The parser returns the exact created record, not a URL/label match. Its
+    // age participates in first-definition selection when the map is sorted.
+    if (reference && url_end > url_start) {
+      bufsize_t consumed = node_content->size - chunk.len;
+      int start_line, start_column, end_line, end_column;
+      if (cmark_node_source_position(node, consumed + url_start,
+                                     &start_line, &start_column) &&
+          cmark_node_source_position(node, consumed + url_end - 1,
+                                     &end_line, &end_column)) {
+        reference->url_start_line = start_line;
+        reference->url_start_column = start_column;
+        reference->url_end_line = end_line;
+        reference->url_end_column = end_column;
+      }
+    }
     bool has_url = url_end > url_start &&
                    !(url_end - url_start == 2 && chunk.data[url_start] == '<' &&
                      chunk.data[url_end - 1] == '>');
@@ -916,6 +934,7 @@ static void S_parser_feed(cmark_parser *parser, const unsigned char *buffer,
       *buffer == 0xEF && *(buffer + 1) == 0xBB &&
       *(buffer + 2) == 0xBF) {
     buffer += 3;
+    parser->first_line_offset = 3;
   } else if (parser->last_buffer_ended_with_cr && *buffer == '\n') {
     // skip NL if last buffer ended with CR ; see #117
     buffer++;
@@ -1827,9 +1846,10 @@ static bool parse_table_row_cells_scan_row_helper(table_row_scan_context *contex
     cell_node->data =
         (unsigned char *)context->parser->mem->calloc(cell_node->len + 1, 1);
     memcpy(cell_node->data, cell_content, cell_node->len);
-    if (context->parser->options & CMARK_OPT_SOURCE_SYNTAX)
-      cmark_node_add_source_map(cell_node, 0, cell_node->len,
-                                cell_node->start_line, cell_node->start_column);
+    cmark_node_add_source_map(
+        cell_node, 0, cell_node->len, cell_node->start_line,
+        cell_node->start_column +
+            (cell_node->start_line == 1 ? context->parser->first_line_offset : 0));
 
     cell_node->as.table_cell.idx = cols;
     cell_node->as.table_cell.is_delimiter = false;
