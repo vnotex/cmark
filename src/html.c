@@ -1291,7 +1291,14 @@ static int S_render_node(cmark_node *node, cmark_event_type ev_type,
           escape_html(html, node->as.link.url,
                       (bufsize_t)strlen((char *)node->as.link.url));
       }
-      cmark_strbuf_puts(html, "\">");
+      cmark_strbuf_putc(html, '"');
+      if (viewer && node->start_line > 0 && node->start_column > 0 &&
+          node->end_column > 0 &&
+          (node->end_line > node->start_line ||
+           (node->end_line == node->start_line &&
+            node->end_column >= node->start_column)))
+        S_render_sourcepos(node, html, CMARK_OPT_SOURCEPOS);
+      cmark_strbuf_putc(html, '>');
     } else {
       cmark_strbuf_puts(html, "</a>");
     }
@@ -1317,7 +1324,14 @@ static int S_render_node(cmark_node *node, cmark_event_type ev_type,
         escape_html(html, node->as.link.title,
                     (bufsize_t)strlen((char *)node->as.link.title));
       }
-      cmark_strbuf_puts(html, "\">");
+      cmark_strbuf_putc(html, '"');
+      if (viewer && node->start_line > 0 && node->start_column > 0 &&
+          node->end_column > 0 &&
+          (node->end_line > node->start_line ||
+           (node->end_line == node->start_line &&
+            node->end_column >= node->start_column)))
+        S_render_sourcepos(node, html, CMARK_OPT_SOURCEPOS);
+      cmark_strbuf_putc(html, '>');
     } else {
       cmark_strbuf_puts(html, "</a>");
     }

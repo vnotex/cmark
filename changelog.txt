@@ -1,5 +1,8 @@
 [0.31.2]
 
+  * Emit valid original link and wikilink byte source positions in viewer HTML
+    for exact occurrence navigation. Generic HTML output remains unchanged.
+
   * Preserve the original ATX source-line length, including optional closing
     hashes and trailing whitespace, for heading and ancestor source positions.
     Inline title content and HTML output remain unchanged.

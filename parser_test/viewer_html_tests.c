@@ -148,6 +148,57 @@ static int source_mapping_and_tasks(void) {
   return ok;
 }
 
+static int link_source_positions(void) {
+  const char *source = "\xef\xbb\xbf\xc3\xa9 \xf0\x9f\x98\x80 [x](n) [x](n)\r\n"
+                       "[[n|x]]\r[a\nb](n)\n\n"
+                       "[same][id] [same][id]\n\n[id]: n\n";
+  const int expected[][4] = {{1, 12, 1, 17}, {1, 19, 1, 24},
+                            {2, 1, 2, 7}, {3, 1, 4, 5},
+                            {6, 1, 6, 10}, {6, 12, 6, 21}};
+  const int parse_options[] = {CMARK_OPT_DEFAULT, CMARK_OPT_VIEWER};
+  cmark_html_options options = viewer_options();
+  size_t pass;
+  int ok = 1;
+  for (pass = 0; pass < sizeof(parse_options) / sizeof(parse_options[0]); ++pass) {
+    cmark_node *doc = cmark_parse_document(source, strlen(source), parse_options[pass]);
+    cmark_iter *iter = cmark_iter_new(doc);
+    cmark_event_type event;
+    char *html = cmark_render_html_with_options(doc, &options);
+    char *generic = cmark_render_html(doc, CMARK_OPT_DEFAULT);
+    size_t index = 0;
+    ok &= excludes(generic, "data-sourcepos=");
+    ok &= occurs(html, "data-sourcepos=", 6);
+    while ((event = cmark_iter_next(iter)) != CMARK_EVENT_DONE) {
+      cmark_node *node = cmark_iter_get_node(iter);
+      cmark_node_type type = cmark_node_get_type(node);
+      char attribute[96];
+      if (event != CMARK_EVENT_ENTER ||
+          (type != CMARK_NODE_LINK && type != CMARK_NODE_WIKILINK))
+        continue;
+      if (index >= sizeof(expected) / sizeof(expected[0])) {
+        ok = 0;
+        break;
+      }
+      /* The public node coordinates are the original byte coordinates used by
+         link discovery, not a source-syntax-expanded or decoded-text span. */
+      ok &= cmark_node_get_start_line(node) == expected[index][0];
+      ok &= cmark_node_get_start_column(node) == expected[index][1];
+      ok &= cmark_node_get_end_line(node) == expected[index][2];
+      ok &= cmark_node_get_end_column(node) == expected[index][3];
+      snprintf(attribute, sizeof(attribute), "data-sourcepos=\"%d:%d-%d:%d\"",
+               expected[index][0], expected[index][1], expected[index][2], expected[index][3]);
+      ok &= occurs(html, attribute, 1);
+      ++index;
+    }
+    ok &= index == sizeof(expected) / sizeof(expected[0]);
+    free(generic);
+    free(html);
+    cmark_iter_free(iter);
+    cmark_node_free(doc);
+  }
+  return ok;
+}
+
 static int url_policy_and_raw_html(void) {
   const char *source =
       "[normal](javascript:evil) [[javascript:evil|wiki]] "
@@ -168,13 +219,16 @@ static int url_policy_and_raw_html(void) {
   options.render_raw_html = 0;
   options.options = CMARK_OPT_UNSAFE;
   html = render(source, CMARK_OPT_VIEWER, &options);
-  ok = contains(html, "<a href=\"\">normal</a>") &&
-       contains(html, "<a class=\"wikilink\" href=\"\">wiki</a>") &&
-       contains(html, "<a href=\"\">vb</a>") &&
-       contains(html, "<a class=\"wikilink\" href=\"\">wvb</a>") &&
-       contains(html, "<a href=\"\">data</a>") &&
-       contains(html, "<a class=\"wikilink\" href=\"\">wdata</a>") &&
-       contains(html, "<a href=\"\">entity</a>") &&
+  ok = contains(html, "<a href=\"\" data-sourcepos=\"1:1-1:25\">normal</a>") &&
+       contains(html, "<a class=\"wikilink\" href=\"\" "
+                      "data-sourcepos=\"1:27-1:50\">wiki</a>") &&
+       contains(html, "<a href=\"\" data-sourcepos=\"1:52-1:70\">vb</a>") &&
+       contains(html, "<a class=\"wikilink\" href=\"\" "
+                      "data-sourcepos=\"1:72-1:92\">wvb</a>") &&
+       contains(html, "<a href=\"\" data-sourcepos=\"1:94-1:135\">data</a>") &&
+       contains(html, "<a class=\"wikilink\" href=\"\" "
+                      "data-sourcepos=\"1:137-1:180\">wdata</a>") &&
+       contains(html, "<a href=\"\" data-sourcepos=\"1:182-1:211\">entity</a>") &&
        occurs(html, "href=\"file:///tmp/note.md\"", 2) &&
        occurs(html, "href=\"../note.md#part\"", 2) &&
        contains(html, "href=\"#heading\"") &&
@@ -220,6 +274,7 @@ static int url_controls_and_case(void) {
       ok &= cmark_node_append_child(doc, paragraph);
       html = cmark_render_html_with_options(doc, &options);
       ok &= contains(html, "href=\"\">label</a>");
+      ok &= excludes(html, "data-sourcepos=");
       free(html);
       cmark_node_free(doc);
     }
@@ -311,8 +366,8 @@ static int frontmatter_figures_and_plaintext(void) {
                      "class=\"tex-to-render\">$x &lt; y$</eq></figcaption>") &&
       contains(html, "alt=\"A x &lt; y &amp; &quot;quote&quot;\" width=\"50%\" "
                      "height=\"25%\"") &&
-      contains(html, "<figure><a href=\"target.md\"><img src=\"linked.png\" "
-                     "alt=\"\" height=\"42\" /></a>") &&
+      contains(html, "<figure><a href=\"target.md\" data-sourcepos=\"9:1-9:51\">"
+                     "<img src=\"linked.png\" alt=\"\" height=\"42\" /></a>") &&
       contains(html,
                "<figcaption>Linked <strong>caption</strong></figcaption>");
   free(html);
@@ -483,7 +538,8 @@ static int heading_attribute_escaping_and_empty_id(void) {
   ok = contains(html, "<h1 id=\"&quot;&lt;&amp;\"") &&
        contains(html, "<h1 id=\"\"") &&
        contains(html, "href=\"#\">Empty</a>") &&
-       contains(html, "<a class=\"wikilink\" href=\"target.md\">First</a>") &&
+       contains(html, "<a class=\"wikilink\" href=\"target.md\" "
+                      "data-sourcepos=\"3:3-3:21\">First</a>") &&
        occurs(html, "vx-data-anchor-icon=", 2) && excludes(html, "id=\"\"<&");
   free(html);
   return ok;
@@ -505,7 +561,7 @@ static int visible_lines_after_reference_definitions(void) {
   char *html = render("[target]: target.md\nParagraph [target]\n",
                       CMARK_OPT_VIEWER, &options);
   int ok = contains(html, "<p class=\"source-line\" data-source-line=\"1\">") &&
-           contains(html, "href=\"target.md\">target</a>");
+           contains(html, "href=\"target.md\" data-sourcepos=\"2:11-2:18\">target</a>");
   free(html);
   return ok;
 }
@@ -647,6 +703,7 @@ static int toc_matches_visible_heading_order(void) {
 int main(void) {
   CASE(generic_contract);
   CASE(source_mapping_and_tasks);
+  CASE(link_source_positions);
   CASE(url_policy_and_raw_html);
   CASE(url_controls_and_case);
   CASE(headings_toc_and_read_only_rendering);
