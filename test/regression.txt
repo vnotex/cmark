@@ -108,6 +108,24 @@ City:
 </span></p>
 ````````````````````````````````
 
+The leading spaces of a lazy continuation line are not part of the
+paragraph content, as for any other paragraph line.
+
+```````````````````````````````` example
+> `a
+ b`
+
+- `c
+ d`
+.
+<blockquote>
+<p><code>a b</code></p>
+</blockquote>
+<ul>
+<li><code>c d</code></li>
+</ul>
+````````````````````````````````
+
 Issue #530 - link parsing corner cases
 
 ```````````````````````````````` example
@@ -212,6 +230,14 @@ x <!A>
 <p>x <!A></p>
 ````````````````````````````````
 
+An unclosed HTML comment must not stop later declarations and CDATA
+sections from being recognized as raw HTML.
+```````````````````````````````` example
+a <!-- x <!B> <![CDATA[y]]> c
+.
+<p>a &lt;!-- x <!B> <![CDATA[y]]> c</p>
+````````````````````````````````
+
 An underscore that is not part of a delimiter should not prevent another
 pair of underscores from forming part of their own.
 ```````````````````````````````` example
@@ -281,4 +307,125 @@ https://github.com/commonmark/cmark/issues/548
 (&#xFFFE;&#xFFFF;)
 .
 <p>(￾￿)</p>
+````````````````````````````````
+
+Issue #607:
+```````````````````````````````` example
+[f]: z "\"
+
+[f]
+.
+<p>[f]: z &quot;&quot;</p>
+<p>[f]</p>
+````````````````````````````````
+
+Issue #608:
+```````````````````````````````` example
+-
+  ---
+
+  b
+.
+<ul>
+<li>
+<hr />
+<p>b</p>
+</li>
+</ul>
+````````````````````````````````
+
+Issue #611:
+```````````````````````````````` example
+<![CDATA[ text ]]>
+<![cdata[ text ]]>
+<PrE>text</pRe>
+<foo>text</foo>
+.
+<![CDATA[ text ]]>
+<p>&lt;![cdata[ text ]]&gt;</p>
+<PrE>text</pRe>
+<p><foo>text</foo></p>
+````````````````````````````````
+
+Issue #468: Link reference definition title followed by trailing
+garbage on the same line must not be treated as a title.
+```````````````````````````````` example
+[bla]: /bla
+"The title" garbage
+[bla]
+.
+<p>&quot;The title&quot; garbage
+<a href="/bla">bla</a></p>
+````````````````````````````````
+
+Issue #619: `---` after a link reference definition is a thematic
+break, not a paragraph.
+```````````````````````````````` example
+[f]:r
+---
+.
+<hr />
+````````````````````````````````
+
+```````````````````````````````` example
+[foo]: /url
+---
+[foo]
+.
+<hr />
+<p><a href="/url">foo</a></p>
+````````````````````````````````
+
+A pointy-bracket link destination may not contain a line ending, even
+when the newline is preceded by a backslash.
+```````````````````````````````` example
+[a](<b\
+c>)
+.
+<p>[a](&lt;b<br />
+c&gt;)</p>
+````````````````````````````````
+
+Backslash escapes and entity references in link destinations, link
+titles and info strings are decoded in a single pass: an escaped `&`
+does not start an entity, and an entity that decodes to `\` does not
+escape the next character.
+```````````````````````````````` example
+[a](\&copy; "\&copy;")
+
+[b](&#92;&#42;)
+.
+<p><a href="&amp;copy;" title="&amp;copy;">a</a></p>
+<p><a href="%5C*">b</a></p>
+````````````````````````````````
+
+```````````````````````````````` example
+[c]
+
+[c]: \&amp; "&#92;&#34;"
+.
+<p><a href="&amp;amp;" title="\&quot;">c</a></p>
+````````````````````````````````
+
+```````````````````````````````` example
+``` \&copy;
+x
+```
+.
+<pre><code class="language-&amp;copy;">x
+</code></pre>
+````````````````````````````````
+
+Issue #655:  A blank line indented less than the item content
+must not end a list item whose only paragraph was a link reference
+definition.
+```````````````````````````````` example
+- [r]:x
+
+ 
+  l
+.
+<ul>
+<li>l</li>
+</ul>
 ````````````````````````````````

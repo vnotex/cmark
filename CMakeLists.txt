@@ -4,8 +4,11 @@ project(cmark
   LANGUAGES C CXX
   VERSION 0.31.2)
 
-set(CMAKE_C_STANDARD 99)
-set(CMAKE_C_STANDARD_REQUIRED YES)
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.21)
+  set(CMAKE_C_STANDARD 23)
+else()
+  set(CMAKE_C_STANDARD 11)
+endif()
 set(CMAKE_C_EXTENSIONS NO)
 
 if(CMAKE_BUILD_TYPE STREQUAL Asan)
@@ -89,7 +92,8 @@ function(cmark_add_compile_options target)
   else()
     target_compile_options(${target} PRIVATE
             -Wall -Wextra -pedantic
-            $<$<COMPILE_LANGUAGE:C>:-Wstrict-prototypes>)
+            $<$<COMPILE_LANGUAGE:C>:-Wstrict-prototypes>
+            $<$<C_COMPILER_ID:AppleClang,Clang>:-Wshorten-64-to-32>)
   endif()
   if(CMAKE_BUILD_TYPE STREQUAL Profile)
     target_compile_options(${target} PRIVATE -pg)

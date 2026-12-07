@@ -25,7 +25,7 @@ typedef struct {
 
 typedef struct {
   unsigned char *info;
-  uint8_t fence_length;
+  int fence_length;
   uint8_t fence_offset;
   unsigned char fence_char;
   int8_t fenced;
@@ -128,6 +128,7 @@ enum cmark_node__internal_flags {
   CMARK_NODE__LIST_LAST_LINE_BLANK = (1 << 3),
   CMARK_NODE__LITERAL_ESCAPE = (1 << 4),
   CMARK_NODE__UNCLOSED_FORMULA = (1 << 5),
+  CMARK_NODE__ITEM_HAD_CONTENT = (1 << 6),
 };
 
 // Exact byte-preserving portions of a block's inline input. Synthetic tab

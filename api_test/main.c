@@ -620,6 +620,16 @@ static void render_xml(test_batch_runner *runner) {
          "render first paragraph with source pos");
   free(xml);
   cmark_node_free(doc);
+
+  cmark_node *link = cmark_node_new(CMARK_NODE_LINK);
+  cmark_node_set_title(link, "a\nb\tc\rd & \"");
+  xml = cmark_render_xml(link, CMARK_OPT_DEFAULT);
+  STR_EQ(runner, xml, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                      "<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n"
+                      "<link destination=\"\" title=\"a&#10;b&#9;c&#13;d &amp; &quot;\" />\n",
+         "preserve whitespace in XML attributes");
+  free(xml);
+  cmark_node_free(link);
 }
 
 static void render_man(test_batch_runner *runner) {
@@ -659,6 +669,41 @@ static void render_man(test_batch_runner *runner) {
                       "sed do eiusmod tempor incididunt\n"
                       "ut labore et dolore magna aliqua.\n",
          "render document without wrapping");
+  free(man);
+  cmark_node_free(doc);
+
+  static const char hardbreak[] = "foo  \nbar\n";
+  doc =
+      cmark_parse_document(hardbreak, sizeof(hardbreak) - 1, CMARK_OPT_DEFAULT);
+  man = cmark_render_man(doc, CMARK_OPT_DEFAULT, 0);
+  STR_EQ(runner, man, ".PP\nfoo\n.PD 0\n.P\n.PD\nbar\n",
+         "render hard line break");
+  free(man);
+  man = cmark_render_man(doc, CMARK_OPT_DEFAULT, 20);
+  STR_EQ(runner, man, ".PP\nfoo\n.PD 0\n.P\n.PD\nbar\n",
+         "render hard line break with wrapping");
+  free(man);
+  cmark_node_free(doc);
+
+  static const char softbreak[] = "foo\nbar\n";
+  doc =
+      cmark_parse_document(softbreak, sizeof(softbreak) - 1, CMARK_OPT_DEFAULT);
+  man = cmark_render_man(doc, CMARK_OPT_HARDBREAKS, 0);
+  STR_EQ(runner, man, ".PP\nfoo\n.PD 0\n.P\n.PD\nbar\n",
+         "render soft break with CMARK_OPT_HARDBREAKS");
+  free(man);
+  man = cmark_render_man(doc, CMARK_OPT_HARDBREAKS | CMARK_OPT_NOBREAKS, 20);
+  STR_EQ(runner, man, ".PP\nfoo\n.PD 0\n.P\n.PD\nbar\n",
+         "render soft break with HARDBREAKS and NOBREAKS");
+  free(man);
+  cmark_node_free(doc);
+
+  static const char consecutive[] = "foo\\\n\\\nbar\n";
+  doc = cmark_parse_document(consecutive, sizeof(consecutive) - 1,
+                             CMARK_OPT_DEFAULT);
+  man = cmark_render_man(doc, CMARK_OPT_DEFAULT, 0);
+  STR_EQ(runner, man, ".PP\nfoo\n.PD 0\n.P\n.PD\n.PD 0\n.P\n.PD\nbar\n",
+         "render consecutive hard line breaks");
   free(man);
   cmark_node_free(doc);
 }
@@ -706,6 +751,31 @@ static void render_latex(test_batch_runner *runner) {
          "render document without wrapping");
   free(latex);
   cmark_node_free(doc);
+
+  // An ordered list nested inside a bullet list is still the first
+  // enumerate level, so its start value must go into enumi, not enumii.
+  static const char nested[] = "- outer\n"
+                               "\n"
+                               "  5. five\n"
+                               "  6. six\n";
+  cmark_node *nested_doc =
+      cmark_parse_document(nested, sizeof(nested) - 1, CMARK_OPT_DEFAULT);
+  latex = cmark_render_latex(nested_doc, CMARK_OPT_DEFAULT, 0);
+  STR_EQ(runner, latex, "\\begin{itemize}\n"
+                        "\\item outer\n"
+                        "\n"
+                        "\\begin{enumerate}\n"
+                        "\\setcounter{enumi}{4}\n"
+                        "\\item five\n"
+                        "\n"
+                        "\\item six\n"
+                        "\n"
+                        "\\end{enumerate}\n"
+                        "\n"
+                        "\\end{itemize}\n",
+         "enumerate counter ignores bullet list nesting");
+  free(latex);
+  cmark_node_free(nested_doc);
 }
 
 static void render_commonmark(test_batch_runner *runner) {
@@ -723,22 +793,21 @@ static void render_commonmark(test_batch_runner *runner) {
   commonmark = cmark_render_commonmark(doc, CMARK_OPT_DEFAULT, 26);
   STR_EQ(runner, commonmark, "> \\- foo *bar* \\*bar\\*\n"
                              "\n"
-                             "  - Lorem ipsum dolor sit\n"
-                             "    amet, consectetur\n"
-                             "    adipiscing elit,\n"
-                             "  - sed do eiusmod tempor\n"
-                             "    incididunt ut labore\n"
-                             "    et dolore magna\n"
-                             "    aliqua.\n",
+                             "- Lorem ipsum dolor sit\n"
+                             "  amet, consectetur\n"
+                             "  adipiscing elit,\n"
+                             "- sed do eiusmod tempor\n"
+                             "  incididunt ut labore et\n"
+                             "  dolore magna aliqua.\n",
          "render document with wrapping");
   free(commonmark);
   commonmark = cmark_render_commonmark(doc, CMARK_OPT_DEFAULT, 0);
   STR_EQ(runner, commonmark, "> \\- foo *bar* \\*bar\\*\n"
                              "\n"
-                             "  - Lorem ipsum dolor sit amet,\n"
-                             "    consectetur adipiscing elit,\n"
-                             "  - sed do eiusmod tempor incididunt\n"
-                             "    ut labore et dolore magna aliqua.\n",
+                             "- Lorem ipsum dolor sit amet,\n"
+                             "  consectetur adipiscing elit,\n"
+                             "- sed do eiusmod tempor incididunt\n"
+                             "  ut labore et dolore magna aliqua.\n",
          "render document without wrapping");
   free(commonmark);
 
@@ -747,6 +816,78 @@ static void render_commonmark(test_batch_runner *runner) {
   commonmark = cmark_render_commonmark(text, CMARK_OPT_DEFAULT, 0);
   STR_EQ(runner, commonmark, "Hi", "render single inline node");
   free(commonmark);
+
+  static const char empty_item[] = "> - a\n"
+                                   "> -\n"
+                                   "> - b\n";
+  cmark_node *empty_item_doc =
+      cmark_parse_document(empty_item, sizeof(empty_item) - 1,
+                           CMARK_OPT_DEFAULT);
+  commonmark = cmark_render_commonmark(empty_item_doc, CMARK_OPT_DEFAULT, 0);
+  STR_EQ(runner, commonmark, "> - a\n"
+                             "> - \n"
+                             "> - b\n",
+         "render empty list item inside block quote");
+  free(commonmark);
+
+  cmark_node_free(empty_item_doc);
+
+  // Hard line breaks are written as a backslash break in every position.
+  // Two trailing spaces would be stripped as insignificant whitespace at the
+  // start of a line, or after a space, losing the break on a round trip.
+  static const char lead_break[] = "\\\nfoo\n";
+  cmark_node *lead_break_doc =
+      cmark_parse_document(lead_break, sizeof(lead_break) - 1, CMARK_OPT_DEFAULT);
+  commonmark = cmark_render_commonmark(lead_break_doc, CMARK_OPT_DEFAULT, 0);
+  STR_EQ(runner, commonmark, "\\\nfoo\n",
+         "render hard break at start of line");
+  free(commonmark);
+  cmark_node_free(lead_break_doc);
+
+  static const char space_break[] = "foo \\\nbar\n";
+  cmark_node *space_break_doc =
+      cmark_parse_document(space_break, sizeof(space_break) - 1, CMARK_OPT_DEFAULT);
+  commonmark = cmark_render_commonmark(space_break_doc, CMARK_OPT_DEFAULT, 0);
+  STR_EQ(runner, commonmark, "foo \\\nbar\n",
+         "render hard break after a space");
+  free(commonmark);
+  cmark_node_free(space_break_doc);
+
+  static const char plain_break[] = "foo\\\nbar\n";
+  cmark_node *plain_break_doc =
+      cmark_parse_document(plain_break, sizeof(plain_break) - 1, CMARK_OPT_DEFAULT);
+  commonmark = cmark_render_commonmark(plain_break_doc, CMARK_OPT_DEFAULT, 0);
+  STR_EQ(runner, commonmark, "foo\\\nbar\n",
+         "render ordinary hard break");
+  free(commonmark);
+  cmark_node_free(plain_break_doc);
+
+  // An info string containing a backtick forces a tilde fence, which must
+  // be longer than any run of tildes in the code.
+  static const char tilde_fence[] = "~~~~~ a`b\n"
+                                    "~~~\n"
+                                    "<b>x</b>\n"
+                                    "~~~~~\n";
+  cmark_node *tilde_fence_doc =
+      cmark_parse_document(tilde_fence, sizeof(tilde_fence) - 1,
+                           CMARK_OPT_DEFAULT);
+  commonmark = cmark_render_commonmark(tilde_fence_doc, CMARK_OPT_DEFAULT, 0);
+  STR_EQ(runner, commonmark, "~~~~ a`b\n~~~\n<b>x</b>\n~~~~\n",
+         "render tilde fence longer than tildes in code");
+  free(commonmark);
+  cmark_node_free(tilde_fence_doc);
+
+  // Whitespace in a link destination is percent encoded.  A tab has to come
+  // out as %09; "% 9" would end the destination at the space, so the link
+  // text and title would be reparsed as paragraph text.
+  static const char tab_url[] = "[a](x&#9;y \"[t](u)\")\n";
+  cmark_node *tab_url_doc =
+      cmark_parse_document(tab_url, sizeof(tab_url) - 1, CMARK_OPT_DEFAULT);
+  commonmark = cmark_render_commonmark(tab_url_doc, CMARK_OPT_DEFAULT, 0);
+  STR_EQ(runner, commonmark, "[a](x%09y \"[t](u)\")\n",
+         "percent encode a tab in a link destination");
+  free(commonmark);
+  cmark_node_free(tab_url_doc);
 
   cmark_node_free(text);
   cmark_node_free(doc);
@@ -943,6 +1084,54 @@ static void test_feed_across_line_ending(test_batch_runner *runner) {
   cmark_node_free(document);
 }
 
+static void test_feed_empty_chunk(test_batch_runner *runner) {
+  // An empty chunk between the CR and the LF must not split the line.
+  // The chunk is exactly sized so that reading past its end trips ASan.
+  cmark_parser *parser = cmark_parser_new(CMARK_OPT_DEFAULT);
+  char *chunk = (char *)malloc(6);
+  memcpy(chunk, "line1\r", 6);
+  cmark_parser_feed(parser, chunk, 6);
+  cmark_parser_feed(parser, chunk + 6, 0);
+  free(chunk);
+  cmark_parser_feed(parser, "\nline2\r\n", 8);
+  cmark_node *document = cmark_parser_finish(parser);
+  OK(runner, document->first_child->next == NULL, "document has one paragraph");
+  cmark_parser_free(parser);
+  cmark_node_free(document);
+}
+
+static void test_long_code_fence(test_batch_runner *runner) {
+  // A closing fence must be at least as long as the opening fence, even
+  // when the opening fence is longer than 255 characters.
+  char markdown[1024];
+  char expected[512];
+  char *p = markdown;
+  char *q = expected;
+
+  memset(p, '`', 256);
+  p += 256;
+  strcpy(p, "\n");
+  p += 1;
+  memset(p, '`', 255);
+  p += 255;
+  strcpy(p, "\n<script>\n");
+  p += 10;
+  memset(p, '`', 256);
+  p += 256;
+  strcpy(p, "\n");
+
+  strcpy(q, "<pre><code>");
+  q += 11;
+  memset(q, '`', 255);
+  q += 255;
+  strcpy(q, "\n&lt;script&gt;\n</code></pre>\n");
+
+  char *html =
+      cmark_markdown_to_html(markdown, strlen(markdown), CMARK_OPT_DEFAULT);
+  STR_EQ(runner, html, expected, "255 backticks don't close a 256 fence");
+  free(html);
+}
+
 static void sub_document(test_batch_runner *runner) {
   cmark_node *doc = cmark_node_new(CMARK_NODE_DOCUMENT);
   cmark_node *list = cmark_node_new(CMARK_NODE_LIST);
@@ -1003,9 +1192,9 @@ static void sub_document(test_batch_runner *runner) {
   free(xml);
 
   char *cmark = cmark_render_commonmark(doc, CMARK_OPT_DEFAULT, 0);
-  STR_EQ(runner, cmark, "  - Hello “ <http://www.google.com>\n"
+  STR_EQ(runner, cmark, "- Hello “ <http://www.google.com>\n"
                         "\n"
-                        "  - Bye “ <http://www.geocities.com>\n",
+                        "- Bye “ <http://www.geocities.com>\n",
          "nested document CommonMark is as expected");
   free(cmark);
 
@@ -1023,13 +1212,15 @@ static void source_pos(test_batch_runner *runner) {
     ">    Sure.\n"
     ">\n"
     "> 2. Yes, okay.\n"
-    ">    ![ok](hi \"yes\")\n";
+    ">    ![ok](hi \"yes\")\n"
+    ">\n"
+    "> #\n";
 
   cmark_node *doc = cmark_parse_document(markdown, sizeof(markdown) - 1, CMARK_OPT_DEFAULT);
   char *xml = cmark_render_xml(doc, CMARK_OPT_DEFAULT | CMARK_OPT_SOURCEPOS);
   STR_EQ(runner, xml, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                       "<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n"
-                      "<document sourcepos=\"1:1-10:20\" xmlns=\"http://commonmark.org/xml/1.0\">\n"
+                      "<document sourcepos=\"1:1-12:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n"
                       "  <heading sourcepos=\"1:1-1:14\" level=\"1\">\n"
                       "    <text sourcepos=\"1:3-1:6\" xml:space=\"preserve\">Hi *</text>\n"
                       "    <emph sourcepos=\"1:7-1:13\">\n"
@@ -1051,8 +1242,8 @@ static void source_pos(test_batch_runner *runner) {
                       "    </link>\n"
                       "    <text sourcepos=\"4:42-4:42\" xml:space=\"preserve\">.</text>\n"
                       "  </paragraph>\n"
-                      "  <block_quote sourcepos=\"6:1-10:20\">\n"
-                      "    <list sourcepos=\"6:3-10:20\" type=\"ordered\" start=\"1\" delimiter=\"period\" tight=\"false\">\n"
+                      "  <block_quote sourcepos=\"6:1-12:3\">\n"
+                      "    <list sourcepos=\"6:3-11:1\" type=\"ordered\" start=\"1\" delimiter=\"period\" tight=\"false\">\n"
                       "      <item sourcepos=\"6:3-8:1\">\n"
                       "        <paragraph sourcepos=\"6:6-7:10\">\n"
                       "          <text sourcepos=\"6:6-6:10\" xml:space=\"preserve\">Okay.</text>\n"
@@ -1060,7 +1251,7 @@ static void source_pos(test_batch_runner *runner) {
                       "          <text sourcepos=\"7:6-7:10\" xml:space=\"preserve\">Sure.</text>\n"
                       "        </paragraph>\n"
                       "      </item>\n"
-                      "      <item sourcepos=\"9:3-10:20\">\n"
+                      "      <item sourcepos=\"9:3-11:1\">\n"
                       "        <paragraph sourcepos=\"9:6-10:20\">\n"
                       "          <text sourcepos=\"9:6-9:15\" xml:space=\"preserve\">Yes, okay.</text>\n"
                       "          <softbreak />\n"
@@ -1070,6 +1261,7 @@ static void source_pos(test_batch_runner *runner) {
                       "        </paragraph>\n"
                       "      </item>\n"
                       "    </list>\n"
+                      "    <heading sourcepos=\"12:3-12:3\" level=\"1\" />\n"
                       "  </block_quote>\n"
                       "</document>\n",
          "sourcepos are as expected");
@@ -1557,6 +1749,78 @@ static void effective_reference_destination_pos(test_batch_runner *runner) {
   cmark_node_free(text);
 }
 
+static void source_pos_after_reference_definitions(test_batch_runner *runner) {
+  static const char markdown[] =
+    "[a]: /a\r\n"
+    "[b]: /b\r\n"
+    "  \"title\"\r\n"
+    "Foo\r\n"
+    "bar\r\n"
+    "\r\n"
+    "> [h]: /h\r\n"
+    "> Heading\r\n"
+    "> ---\r\n";
+  cmark_node *doc = cmark_parse_document(markdown, sizeof(markdown) - 1,
+                                         CMARK_OPT_DEFAULT);
+  cmark_node *para = cmark_node_first_child(doc);
+  cmark_node *heading = cmark_node_first_child(cmark_node_next(para));
+
+  INT_EQ(runner, cmark_node_get_start_line(para), 4,
+         "paragraph after definitions");
+  INT_EQ(runner, cmark_node_get_start_line(cmark_node_first_child(para)), 4,
+         "first text after definitions");
+  INT_EQ(runner, cmark_node_get_start_line(cmark_node_last_child(para)), 5,
+         "second text after definitions");
+  INT_EQ(runner, cmark_node_get_end_line(para), 5, "paragraph end");
+  INT_EQ(runner, cmark_node_get_type(heading), CMARK_NODE_HEADING,
+         "setext heading");
+  INT_EQ(runner, cmark_node_get_start_line(heading), 8,
+         "heading after definition");
+  INT_EQ(runner, cmark_node_get_start_line(cmark_node_first_child(heading)), 8,
+         "heading text after definition");
+  INT_EQ(runner, cmark_node_get_start_column(heading), 3,
+         "heading in block quote");
+  cmark_node_free(doc);
+}
+
+static void smart_quotes_with_extensions(test_batch_runner *runner) {
+  // Inline footnote boundary isolates smart quotes from surrounding text.
+  static const char note_md[] = "\"outer ^[inner \"quote] still\"\n";
+  char *html =
+      cmark_markdown_to_html(note_md, sizeof(note_md) - 1, CMARK_OPT_SMART);
+  STR_EQ(runner, html,
+         "<p>\xE2\x80\x9C" "outer <sup class=\"footnote-ref\" id=\"fnref-1\">"
+         "<a href=\"#fn-1\">1</a></sup> still\xE2\x80\x9D</p>\n"
+         "<section class=\"footnotes\" data-footnotes>\n"
+         "<hr />\n"
+         "<ol>\n"
+         "<li id=\"fn-1\" value=\"1\">\n"
+         "<p>inner \xE2\x80\x9C" "quote <a href=\"#fnref-1\" "
+         "class=\"footnote-backref\">\xE2\x86\xA9</a></p>\n"
+         "</li>\n"
+         "</ol>\n"
+         "</section>\n",
+         "smart quotes do not match across inline footnote boundary");
+  free(html);
+
+  // Smart quotes overlapping strikethrough and mark.
+  static const char ext_md[] = "~~\"strike~~ ==mark\"==\n";
+  html = cmark_markdown_to_html(ext_md, sizeof(ext_md) - 1, CMARK_OPT_SMART);
+  STR_EQ(runner, html,
+         "<p><s>\xE2\x80\x9C" "strike</s> <mark>mark\xE2\x80\x9D</mark></p>\n",
+         "smart quotes overlap strikethrough and mark");
+  free(html);
+
+  // Smart quotes inside link labels stay scoped to the link text.
+  static const char link_md[] = "\"a [\"b](/u) c\"\n";
+  html = cmark_markdown_to_html(link_md, sizeof(link_md) - 1, CMARK_OPT_SMART);
+  STR_EQ(runner, html,
+         "<p>\xE2\x80\x9C" "a <a href=\"/u\">\xE2\x80\x9C"
+         "b</a> c\xE2\x80\x9D</p>\n",
+         "smart quotes do not match across link label boundary");
+  free(html);
+}
+
 int main(void) {
   int retval;
   test_batch_runner *runner = test_batch_runner_new();
@@ -1584,6 +1848,8 @@ int main(void) {
   test_cplusplus(runner);
   test_safe(runner);
   test_feed_across_line_ending(runner);
+  test_feed_empty_chunk(runner);
+  test_long_code_fence(runner);
   sub_document(runner);
   source_pos(runner);
   source_pos_inlines(runner);
@@ -1592,6 +1858,8 @@ int main(void) {
   image_size_and_url_pos(runner);
   multiline_link_source_pos(runner);
   effective_reference_destination_pos(runner);
+  source_pos_after_reference_definitions(runner);
+  smart_quotes_with_extensions(runner);
 
   test_print_summary(runner);
   retval = test_ok(runner) ? 0 : 1;

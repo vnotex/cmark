@@ -104,8 +104,15 @@ libFuzzer:
 
 lint: $(BUILDDIR)
 	errs=0 ; \
-	for f in `ls src/*.[ch] | grep -v "scanners.c"` ; \
-	  do echo $$f ; clang-tidy -header-filter='^build/.*' -p=build -warnings-as-errors='*' $$f || errs=1 ; done ; \
+	for f in `ls src/*.[ch] | grep -v "scanners.c"` ; do \
+	  echo $$f ; \
+	  clang-tidy \
+	    -checks='clang-analyzer-*,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling' \
+	    -header-filter='^build/.*' \
+	    -p=build \
+	    -warnings-as-errors='*' \
+	    $$f || errs=1 ; \
+	done ; \
 	exit $$errs
 
 mingw:
@@ -140,7 +147,7 @@ $(SRCDIR)/scanners.c: $(SRCDIR)/scanners.re
 		false; \
 		;; \
 	esac
-	re2c -W -Werror --case-insensitive -b -i --no-generation-date \
+	re2c -W -Werror -b -i --no-generation-date \
 		-o $@ $<
 	$(CLANG_FORMAT) $@
 

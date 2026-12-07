@@ -70,6 +70,7 @@ typedef struct {
   cmark_reference_map *refmap;
   cmark_footnote_map *footnote_map;
   delimiter *last_delim;
+  delimiter *last_quote;
   bracket *last_bracket;
   bufsize_t backticks[MAXBACKTICKS + 1];
   bool scanned_for_backticks;
@@ -141,11 +142,8 @@ static cmark_node *make_str_with_entities(subject *subj,
                                           cmark_chunk *content) {
   cmark_strbuf unescaped = CMARK_BUF_INIT(subj->mem);
 
-  if (houdini_unescape_html(&unescaped, content->data, content->len)) {
-    return make_str_from_buf(subj, start_column, end_column, &unescaped);
-  } else {
-    return make_str(subj, start_column, end_column, *content);
-  }
+  cmark_unescape_string(false, &unescaped, content->data, content->len);
+  return make_str_from_buf(subj, start_column, end_column, &unescaped);
 }
 
 // Like cmark_node_append_child but without costly sanity checks.
@@ -187,7 +185,7 @@ static unsigned char *cmark_clean_autolink(cmark_mem *mem, cmark_chunk *url,
   if (is_email)
     cmark_strbuf_puts(&buf, "mailto:");
 
-  houdini_unescape_html_f(&buf, url->data, url->len);
+  cmark_unescape_string(false, &buf, url->data, url->len);
   return cmark_strbuf_detach(&buf);
 }
 
@@ -229,6 +227,7 @@ static void subject_from_buf(cmark_mem *mem, int line_number, int block_offset, 
   e->refmap = refmap;
   e->footnote_map = footnote_map;
   e->last_delim = NULL;
+  e->last_quote = NULL;
   e->last_bracket = NULL;
   for (i = 0; i <= MAXBACKTICKS; i++) {
     e->backticks[i] = 0;
@@ -813,13 +812,14 @@ static void print_delimiters(subject *subj)
 }
 */
 
-static void remove_delimiter(subject *subj, delimiter *delim) {
+static void remove_from_stack(subject *subj, delimiter **last,
+                              delimiter *delim) {
   if (delim == NULL)
     return;
   if (delim->next == NULL) {
     // end of list:
-    assert(delim == subj->last_delim);
-    subj->last_delim = delim->previous;
+    assert(delim == *last);
+    *last = delim->previous;
   } else {
     delim->next->previous = delim->previous;
   }
@@ -827,6 +827,14 @@ static void remove_delimiter(subject *subj, delimiter *delim) {
     delim->previous->next = delim->next;
   }
   subj->mem->free(delim);
+}
+
+static void remove_delimiter(subject *subj, delimiter *delim) {
+  remove_from_stack(subj, &subj->last_delim, delim);
+}
+
+static void remove_quote(subject *subj, delimiter *delim) {
+  remove_from_stack(subj, &subj->last_quote, delim);
 }
 
 static void pop_bracket(subject *subj) {
@@ -855,6 +863,23 @@ static void push_delimiter(subject *subj, unsigned char c, bool can_open,
   subj->last_delim = delim;
 }
 
+static void push_quote(subject *subj, unsigned char c, bool can_open,
+                       bool can_close, cmark_node *inl_text) {
+  delimiter *delim = (delimiter *)subj->mem->calloc(1, sizeof(delimiter));
+  delim->delim_char = c;
+  delim->can_open = can_open;
+  delim->can_close = can_close;
+  delim->inl_text = inl_text;
+  delim->position = subj->pos;
+  delim->length = 1; // quotes are always a single character
+  delim->previous = subj->last_quote;
+  delim->next = NULL;
+  if (delim->previous != NULL) {
+    delim->previous->next = delim;
+  }
+  subj->last_quote = delim;
+}
+
 static void push_bracket(subject *subj, bool image, cmark_node *inl_text) {
   bracket *b = (bracket *)subj->mem->calloc(1, sizeof(bracket));
   if (subj->last_bracket != NULL) {
@@ -874,7 +899,7 @@ static void push_bracket(subject *subj, bool image, cmark_node *inl_text) {
 }
 
 // Assumes the subject has a c at the current position.
-static cmark_node *handle_delim(subject *subj, unsigned char c, bool smart) {
+static cmark_node *handle_delim(subject *subj, unsigned char c) {
   bufsize_t numdelims;
   cmark_node *inl_text;
   bool can_open, can_close;
@@ -882,20 +907,36 @@ static cmark_node *handle_delim(subject *subj, unsigned char c, bool smart) {
 
   numdelims = scan_delims(subj, c, &can_open, &can_close);
 
-  if (c == '\'' && smart) {
+  contents = cmark_chunk_dup(&subj->input, subj->pos - numdelims, numdelims);
+
+  inl_text = make_str(subj, subj->pos - numdelims, subj->pos - 1, contents);
+
+  if (can_open || can_close) {
+    push_delimiter(subj, c, can_open, can_close, inl_text);
+  }
+
+  return inl_text;
+}
+
+// Assumes the subject has a c at the current position.
+static cmark_node *handle_quote(subject *subj, unsigned char c) {
+  bufsize_t numdelims;
+  cmark_node *inl_text;
+  bool can_open, can_close;
+  cmark_chunk contents;
+
+  numdelims = scan_delims(subj, c, &can_open, &can_close);
+
+  if (c == '\'') {
     contents = cmark_chunk_literal(RIGHTSINGLEQUOTE);
-  } else if (c == '"' && smart) {
+  } else { // c == '"'
     contents =
         cmark_chunk_literal(can_close ? RIGHTDOUBLEQUOTE : LEFTDOUBLEQUOTE);
-  } else {
-    contents = cmark_chunk_dup(&subj->input, subj->pos - numdelims, numdelims);
   }
 
   inl_text = make_str(subj, subj->pos - numdelims, subj->pos - 1, contents);
 
-  if ((can_open || can_close) && (!(c == '\'' || c == '"') || smart)) {
-    push_delimiter(subj, c, can_open, can_close, inl_text);
-  }
+  push_quote(subj, c, can_open, can_close, inl_text);
 
   return inl_text;
 }
@@ -966,13 +1007,13 @@ static void process_emphasis(subject *subj, bufsize_t stack_bottom) {
   delimiter *old_closer;
   bool opener_found;
   int openers_bottom_index = 0;
-  bufsize_t openers_bottom[21] = {stack_bottom, stack_bottom, stack_bottom,
+  bufsize_t openers_bottom[20] = {stack_bottom, stack_bottom, stack_bottom,
                                   stack_bottom, stack_bottom, stack_bottom,
                                   stack_bottom, stack_bottom, stack_bottom,
                                   stack_bottom, stack_bottom, stack_bottom,
                                   stack_bottom, stack_bottom, stack_bottom,
                                   stack_bottom, stack_bottom, stack_bottom,
-                                  stack_bottom, stack_bottom, stack_bottom};
+                                  stack_bottom, stack_bottom};
 
   // move back to first relevant delim.
   candidate = subj->last_delim;
@@ -985,26 +1026,20 @@ static void process_emphasis(subject *subj, bufsize_t stack_bottom) {
   while (closer != NULL) {
     if (closer->can_close) {
       switch (closer->delim_char) {
-      case '"':
-        openers_bottom_index = 0;
-        break;
-      case '\'':
-        openers_bottom_index = 1;
-        break;
       case '_':
-        openers_bottom_index = 2 +
+        openers_bottom_index = 0 +
                 (closer->can_open ? 3 : 0) + (closer->length % 3);
         break;
       case '*':
-        openers_bottom_index = 8 +
+        openers_bottom_index = 6 +
                 (closer->can_open ? 3 : 0) + (closer->length % 3);
         break;
       case '~':
-        openers_bottom_index = 14 +
+        openers_bottom_index = 12 +
                 (closer->can_open ? 2 : 0) + (closer->length % 2);
         break;
       case '=':
-        openers_bottom_index = 17 +
+        openers_bottom_index = 16 +
                 (closer->can_open ? 2 : 0) + (closer->length % 2);
         break;
       default:
@@ -1041,22 +1076,8 @@ static void process_emphasis(subject *subj, bufsize_t stack_bottom) {
         } else {
           closer = closer->next;
         }
-      } else if (closer->delim_char == '\'' || closer->delim_char == '"') {
-        if (closer->delim_char == '\'') {
-          cmark_node_set_literal(closer->inl_text, RIGHTSINGLEQUOTE);
-        } else {
-          cmark_node_set_literal(closer->inl_text, RIGHTDOUBLEQUOTE);
-        }
+      } else {
         closer = closer->next;
-        if (opener_found) {
-          if (old_closer->delim_char == '\'') {
-            cmark_node_set_literal(opener->inl_text, LEFTSINGLEQUOTE);
-          } else {
-            cmark_node_set_literal(opener->inl_text, LEFTDOUBLEQUOTE);
-          }
-          remove_delimiter(subj, opener);
-          remove_delimiter(subj, old_closer);
-        }
       }
       if (!opener_found) {
         // set lower bound for future searches for openers
@@ -1076,6 +1097,86 @@ static void process_emphasis(subject *subj, bufsize_t stack_bottom) {
   while (subj->last_delim != NULL &&
          subj->last_delim->position >= stack_bottom) {
     remove_delimiter(subj, subj->last_delim);
+  }
+}
+
+// Match smart quotes.  This is done in a separate pass after emphasis,
+// so quotes and emphasis may overlap.  Quotes must nest properly with
+// respect to each other, though: when a pair matches, the quote
+// delimiters between them are removed.  This also guarantees that each
+// delimiter is scanned past at most once (see #521).
+static void process_quotes(subject *subj, bufsize_t stack_bottom) {
+  delimiter *candidate;
+  delimiter *closer = NULL;
+  delimiter *opener;
+  delimiter *old_closer;
+  delimiter *delim, *tmp_delim;
+  int openers_bottom_index;
+  bufsize_t openers_bottom[2] = {stack_bottom, stack_bottom};
+
+  // move back to first relevant delim.
+  candidate = subj->last_quote;
+  while (candidate != NULL && candidate->position >= stack_bottom) {
+    closer = candidate;
+    candidate = candidate->previous;
+  }
+
+  // now move forward, looking for closers, and handling each
+  while (closer != NULL) {
+    if (closer->can_close) {
+      openers_bottom_index = closer->delim_char == '\'' ? 0 : 1;
+
+      // Now look backwards for first matching opener:
+      opener = closer->previous;
+      while (opener != NULL &&
+             opener->position >= openers_bottom[openers_bottom_index] &&
+             !(opener->can_open && opener->delim_char == closer->delim_char)) {
+        opener = opener->previous;
+      }
+      if (opener != NULL &&
+          opener->position < openers_bottom[openers_bottom_index]) {
+        opener = NULL;
+      }
+      old_closer = closer;
+      closer = closer->next;
+      if (old_closer->delim_char == '\'') {
+        cmark_node_set_literal(old_closer->inl_text, RIGHTSINGLEQUOTE);
+      } else {
+        cmark_node_set_literal(old_closer->inl_text, RIGHTDOUBLEQUOTE);
+      }
+      if (opener != NULL) {
+        if (old_closer->delim_char == '\'') {
+          cmark_node_set_literal(opener->inl_text, LEFTSINGLEQUOTE);
+        } else {
+          cmark_node_set_literal(opener->inl_text, LEFTDOUBLEQUOTE);
+        }
+        // free delimiters between opener and closer
+        delim = old_closer->previous;
+        while (delim != NULL && delim != opener) {
+          tmp_delim = delim->previous;
+          remove_quote(subj, delim);
+          delim = tmp_delim;
+        }
+        remove_quote(subj, opener);
+        remove_quote(subj, old_closer);
+      } else {
+        // set lower bound for future searches for openers
+        openers_bottom[openers_bottom_index] = old_closer->position;
+        if (!old_closer->can_open) {
+          // we can remove a closer that can't be an
+          // opener, once we've seen there's no
+          // matching opener:
+          remove_quote(subj, old_closer);
+        }
+      }
+    } else {
+      closer = closer->next;
+    }
+  }
+  // free all delimiters in list until stack_bottom:
+  while (subj->last_quote != NULL &&
+         subj->last_quote->position >= stack_bottom) {
+    remove_quote(subj, subj->last_quote);
   }
 }
 
@@ -1213,16 +1314,50 @@ static cmark_node *handle_entity(subject *subj) {
   return make_str_from_buf(subj, subj->pos - 1 - len, subj->pos - 1, &ent);
 }
 
-// Clean a URL: remove surrounding whitespace, and remove \ that escape
-// punctuation.
+// Decode entity references and backslash escapes in a single pass, so an
+// escaped & does not start an entity and a decoded entity is never taken
+// as a backslash escape. The first parameter controls whether backslash
+// escapes are recognized.
+void cmark_unescape_string(bool backslash_escapes,
+                           cmark_strbuf *buf,
+                           const unsigned char *src,
+                           bufsize_t len) {
+  bufsize_t i = 0, org, ent;
+
+  while (i < len) {
+    org = i;
+    while (i < len && src[i] != '\\' && src[i] != '&')
+      i++;
+
+    if (i > org)
+      cmark_strbuf_put(buf, src + org, i - org);
+
+    if (i >= len)
+      break;
+
+    if (src[i] == '\\') {
+      if (backslash_escapes && i + 1 < len && cmark_ispunct(src[i + 1]))
+        i++;
+      cmark_strbuf_putc(buf, src[i]);
+      i++;
+    } else {
+      i++;
+      ent = houdini_unescape_ent(buf, src + i, len - i);
+      i += ent;
+      if (ent == 0)
+        cmark_strbuf_putc(buf, '&');
+    }
+  }
+}
+
+// Clean a URL: remove surrounding whitespace, and decode entities and
+// backslash escapes.
 unsigned char *cmark_clean_url(cmark_mem *mem, cmark_chunk *url) {
   cmark_strbuf buf = CMARK_BUF_INIT(mem);
 
   cmark_chunk_trim(url);
 
-  houdini_unescape_html_f(&buf, url->data, url->len);
-
-  cmark_strbuf_unescape(&buf);
+  cmark_unescape_string(true, &buf, url->data, url->len);
   return cmark_strbuf_detach(&buf);
 }
 
@@ -1240,12 +1375,11 @@ unsigned char *cmark_clean_title(cmark_mem *mem, cmark_chunk *title) {
   // remove surrounding quotes if any:
   if ((first == '\'' && last == '\'') || (first == '(' && last == ')') ||
       (first == '"' && last == '"')) {
-    houdini_unescape_html_f(&buf, title->data + 1, title->len - 2);
+      cmark_unescape_string(true, &buf, title->data + 1, title->len - 2);
   } else {
-    houdini_unescape_html_f(&buf, title->data, title->len);
+      cmark_unescape_string(true, &buf, title->data, title->len);
   }
 
-  cmark_strbuf_unescape(&buf);
   return cmark_strbuf_detach(&buf);
 }
 
@@ -1282,7 +1416,7 @@ static cmark_node *handle_pointy_brace(subject *subj, int options) {
   // finally, try to match an html tag
   if (subj->pos + 2 <= subj->input.len) {
     int c = subj->input.data[subj->pos];
-    if (c == '!' && (subj->flags & FLAG_SKIP_HTML_COMMENT) == 0) {
+    if (c == '!') {
       c = subj->input.data[subj->pos+1];
       if (c == '-' && subj->input.data[subj->pos+2] == '-') {
 	if (subj->pos + 3 < subj->input.len &&
@@ -1292,7 +1426,7 @@ static cmark_node *handle_pointy_brace(subject *subj, int options) {
                    subj->input.data[subj->pos+3] == '-' &&
                    subj->input.data[subj->pos+4] == '>') {
           matchlen = 5;
-        } else {
+        } else if ((subj->flags & FLAG_SKIP_HTML_COMMENT) == 0) {
           matchlen = scan_html_comment(&subj->input, subj->pos + 1);
           if (matchlen > 0) {
             matchlen += 1; // prefix "<"
@@ -1453,9 +1587,15 @@ static bufsize_t manual_scan_link_url(cmark_chunk *input, bufsize_t offset,
       if (input->data[i] == '>') {
         ++i;
         break;
-      } else if (input->data[i] == '\\')
-        i += 2;
-      else if (input->data[i] == '\n' || input->data[i] == '<')
+      } else if (input->data[i] == '\\') {
+        // a backslash escape may cover the next character, but it cannot
+        // smuggle a line ending into the destination, which is forbidden
+        // inside pointy brackets.
+        if (i + 1 < input->len && input->data[i + 1] != '\n')
+          i += 2;
+        else
+          return -1;
+      } else if (input->data[i] == '\n' || input->data[i] == '<')
         return -1;
       else
         ++i;
@@ -1559,6 +1699,9 @@ static cmark_node *handle_close_bracket(subject *subj, int options) {
     cmark_node_free(opener->inl_text);
 
     process_emphasis(subj, opener->position);
+    if (options & CMARK_OPT_SMART) {
+      process_quotes(subj, opener->position);
+    }
     pop_bracket(subj);
     return NULL;
   }
@@ -1736,6 +1879,9 @@ match:
   cmark_node_free(opener->inl_text);
 
   process_emphasis(subj, opener->position);
+  if (options & CMARK_OPT_SMART) {
+    process_quotes(subj, opener->position);
+  }
   pop_bracket(subj);
 
   // Now, if we have a link, we also want to deactivate links until
@@ -2073,9 +2219,17 @@ static int parse_inline(subject *subj, cmark_node *parent, int options) {
     // fall through
   case '*':
   case '_':
+    new_inl = handle_delim(subj, c);
+    break;
   case '\'':
   case '"':
-    new_inl = handle_delim(subj, c, (options & CMARK_OPT_SMART) != 0);
+    if (options & CMARK_OPT_SMART) {
+      new_inl = handle_quote(subj, c);
+    } else {
+      advance(subj);
+      new_inl = make_str(subj, subj->pos - 1, subj->pos - 1,
+                         cmark_chunk_dup(&subj->input, subj->pos - 1, 1));
+    }
     break;
   case '-':
     new_inl = handle_hyphen(subj, (options & CMARK_OPT_SMART) != 0);
@@ -2825,9 +2979,15 @@ void cmark_parse_inlines(cmark_mem *mem, cmark_node *parent,
     ;
 
   process_emphasis(&subj, 0);
+  if (options & CMARK_OPT_SMART) {
+    process_quotes(&subj, 0);
+  }
   // free bracket and delim stack
   while (subj.last_delim) {
     remove_delimiter(&subj, subj.last_delim);
+  }
+  while (subj.last_quote) {
+    remove_quote(&subj, subj.last_quote);
   }
   while (subj.last_bracket) {
     pop_bracket(&subj);
@@ -2915,6 +3075,10 @@ bufsize_t cmark_parse_reference_inline(cmark_mem *mem, cmark_chunk *input,
       if (!skip_line_end(&subj)) {
         return 0;
       }
+      // the previously scanned title turned out to be invalid (it was
+      // followed by trailing garbage instead of the end of the line), so
+      // the reference has no title after all.
+      title = cmark_chunk_literal("");
     } else {
       return 0;
     }
