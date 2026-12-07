@@ -32,24 +32,22 @@ bufsize_t _scan_at(bufsize_t (*scanner)(const unsigned char *), cmark_chunk *c,
   return res;
 }
 
-// Try to match a scheme including colon.
 bufsize_t _scan_at_ext(bufsize_t (*scanner)(const unsigned char *, void *),
-                       cmark_chunk *c, bufsize_t offset, void *d)
-{
-	bufsize_t res;
-	unsigned char *ptr = (unsigned char *)c->data;
+                       cmark_chunk *c, bufsize_t offset, void *d) {
+  bufsize_t res;
+  unsigned char *ptr = (unsigned char *)c->data;
 
-        if (ptr == NULL || offset > c->len) {
-          return 0;
-        } else {
-	  unsigned char lim = ptr[c->len];
+  if (ptr == NULL || offset > c->len) {
+    return 0;
+  } else {
+    unsigned char lim = ptr[c->len];
 
-	  ptr[c->len] = '\0';
-	  res = scanner(ptr + offset, d);
-	  ptr[c->len] = lim;
-        }
+    ptr[c->len] = '\0';
+    res = scanner(ptr + offset, d);
+    ptr[c->len] = lim;
+  }
 
-	return res;
+  return res;
 }
 
 static int natoi(const char *buf, size_t len) {
@@ -61,9 +59,6 @@ static int natoi(const char *buf, size_t len) {
   pb[len] = '\0';
   return atoi(pb);
 }
-
-#line 112 "src/scanners.re"
-
 
 // Try to match a scheme including colon.
 bufsize_t _scan_scheme(const unsigned char *p) {
@@ -8404,10 +8399,9 @@ bufsize_t _scan_link_title(const unsigned char *p) {
   }
 }
 
-// Try to match an image size (=WxH, =Wx, =xH), returning number of chars matched.
-// Extract the width and height to @d.
-bufsize_t _scan_image_size(const unsigned char *p, void *d)
-{
+// Try to match an image size (=WxH, =Wx, =xH), returning number of chars
+// matched. Extract the width and height to @d.
+bufsize_t _scan_image_size(const unsigned char *p, void *d) {
   const unsigned char *marker = NULL;
   const unsigned char *start = p;
   pair *data = (pair *)d;
@@ -8416,144 +8410,90 @@ bufsize_t _scan_image_size(const unsigned char *p, void *d)
   *pwidth = 0;
   *pheight = 0;
 
-
-#line 17310 "src/scanners.c"
-{
-	unsigned char yych;
-	yych = *p;
-	switch (yych) {
-		case '=': goto yy549;
-		default: goto yy547;
-	}
-yy547:
-	++p;
-yy548:
-#line 328 "src/scanners.re"
-	{ return 0; }
-#line 17323 "src/scanners.c"
-yy549:
-	yych = *(marker = ++p);
-	switch (yych) {
-		case '0':
-		case '1':
-		case '2':
-		case '3':
-		case '4':
-		case '5':
-		case '6':
-		case '7':
-		case '8':
-		case '9': goto yy550;
-		case 'X':
-		case 'x': goto yy552;
-		default: goto yy548;
-	}
-yy550:
-	yych = *++p;
-	switch (yych) {
-		case '0':
-		case '1':
-		case '2':
-		case '3':
-		case '4':
-		case '5':
-		case '6':
-		case '7':
-		case '8':
-		case '9': goto yy550;
-		case 'X':
-		case 'x': goto yy553;
-		default: goto yy551;
-	}
-yy551:
-	p = marker;
-	goto yy548;
-yy552:
-	yych = *++p;
-	switch (yych) {
-		case '0':
-		case '1':
-		case '2':
-		case '3':
-		case '4':
-		case '5':
-		case '6':
-		case '7':
-		case '8':
-		case '9': goto yy555;
-		default: goto yy551;
-	}
-yy553:
-	yych = *++p;
-	switch (yych) {
-		case '0':
-		case '1':
-		case '2':
-		case '3':
-		case '4':
-		case '5':
-		case '6':
-		case '7':
-		case '8':
-		case '9': goto yy557;
-		default: goto yy554;
-	}
-yy554:
-#line 314 "src/scanners.re"
-	{
+  {
+    unsigned char yych;
+    static const unsigned char yybm[256] = {
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0, 0, 0, 0, 0, 0};
+    yych = *p;
+    if (yych == '=')
+      goto yy467;
+    ++p;
+  yy466: { return 0; }
+  yy467:
+    yych = *(marker = ++p);
+    if (yybm[0 + yych] & 128)
+      goto yy468;
+    if (yych == 'X')
+      goto yy470;
+    if (yych == 'x')
+      goto yy470;
+    goto yy466;
+  yy468:
+    yych = *++p;
+    if (yybm[0 + yych] & 128)
+      goto yy468;
+    if (yych == 'X')
+      goto yy471;
+    if (yych == 'x')
+      goto yy471;
+  yy469:
+    p = marker;
+    goto yy466;
+  yy470:
+    yych = *++p;
+    if (yych <= '/')
+      goto yy469;
+    if (yych <= '9')
+      goto yy473;
+    goto yy469;
+  yy471:
+    yych = *++p;
+    if (yych <= '/')
+      goto yy472;
+    if (yych <= '9')
+      goto yy475;
+  yy472: {
     *pwidth = natoi((const char *)start + 1, p - start - 2);
     return (bufsize_t)(p - start);
   }
-#line 17397 "src/scanners.c"
-yy555:
-	yych = *++p;
-	switch (yych) {
-		case '0':
-		case '1':
-		case '2':
-		case '3':
-		case '4':
-		case '5':
-		case '6':
-		case '7':
-		case '8':
-		case '9': goto yy555;
-		default: goto yy556;
-	}
-yy556:
-#line 324 "src/scanners.re"
-	{
+  yy473:
+    yych = *++p;
+    if (yych <= '/')
+      goto yy474;
+    if (yych <= '9')
+      goto yy473;
+  yy474: {
     *pheight = natoi((const char *)start + 2, p - start - 2);
     return (bufsize_t)(p - start);
   }
-#line 17419 "src/scanners.c"
-yy557:
-	yych = *++p;
-	switch (yych) {
-		case '0':
-		case '1':
-		case '2':
-		case '3':
-		case '4':
-		case '5':
-		case '6':
-		case '7':
-		case '8':
-		case '9': goto yy557;
-		default: goto yy558;
-	}
-yy558:
-#line 318 "src/scanners.re"
-	{
+  yy475:
+    yych = *++p;
+    if (yych <= '/')
+      goto yy476;
+    if (yych <= '9')
+      goto yy475;
+  yy476: {
     const unsigned char *x_pos = (unsigned char *)memchr(start, 'x', p - start);
     *pwidth = natoi((const char *)start + 1, x_pos - start - 1);
     *pheight = natoi((const char *)x_pos + 1, p - x_pos - 1);
     return (bufsize_t)(p - start);
   }
-#line 17443 "src/scanners.c"
-}
-#line 329 "src/scanners.re"
-
+  }
 }
 
 // Match space characters, including newlines.
@@ -8578,15 +8518,15 @@ bufsize_t _scan_spacechars(const unsigned char *p) {
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0,   0,   0,   0, 0};
     yych = *p;
     if (yybm[0 + yych] & 128)
-      goto yy466;
+      goto yy478;
     ++p;
     {
       return 0;
     }
-  yy466:
+  yy478:
     yych = *++p;
     if (yybm[0 + yych] & 128)
-      goto yy466;
+      goto yy478;
     {
       return (bufsize_t)(p - start);
     }
@@ -8615,108 +8555,108 @@ bufsize_t _scan_atx_heading_start(const unsigned char *p) {
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0};
     yych = *p;
     if (yych == '#')
-      goto yy469;
+      goto yy481;
     ++p;
-  yy468: { return 0; }
-  yy469:
+  yy480: { return 0; }
+  yy481:
     yych = *(marker = ++p);
     if (yybm[0 + yych] & 128)
-      goto yy470;
+      goto yy482;
     if (yych <= '\f') {
       if (yych <= 0x08)
-        goto yy468;
+        goto yy480;
       if (yych <= '\n')
-        goto yy472;
-      goto yy468;
+        goto yy484;
+      goto yy480;
     } else {
       if (yych <= '\r')
-        goto yy472;
+        goto yy484;
       if (yych == '#')
-        goto yy473;
-      goto yy468;
+        goto yy485;
+      goto yy480;
     }
-  yy470:
+  yy482:
     yych = *++p;
     if (yybm[0 + yych] & 128)
-      goto yy470;
-  yy471: { return (bufsize_t)(p - start); }
-  yy472:
+      goto yy482;
+  yy483: { return (bufsize_t)(p - start); }
+  yy484:
     ++p;
-    goto yy471;
-  yy473:
+    goto yy483;
+  yy485:
     yych = *++p;
     if (yybm[0 + yych] & 128)
-      goto yy470;
+      goto yy482;
     if (yych <= '\f') {
       if (yych <= 0x08)
-        goto yy474;
+        goto yy486;
       if (yych <= '\n')
-        goto yy472;
+        goto yy484;
     } else {
       if (yych <= '\r')
-        goto yy472;
+        goto yy484;
       if (yych == '#')
-        goto yy475;
+        goto yy487;
     }
-  yy474:
+  yy486:
     p = marker;
-    goto yy468;
-  yy475:
+    goto yy480;
+  yy487:
     yych = *++p;
     if (yybm[0 + yych] & 128)
-      goto yy470;
+      goto yy482;
     if (yych <= '\f') {
       if (yych <= 0x08)
-        goto yy474;
+        goto yy486;
       if (yych <= '\n')
-        goto yy472;
-      goto yy474;
+        goto yy484;
+      goto yy486;
     } else {
       if (yych <= '\r')
-        goto yy472;
+        goto yy484;
       if (yych != '#')
-        goto yy474;
+        goto yy486;
     }
     yych = *++p;
     if (yybm[0 + yych] & 128)
-      goto yy470;
+      goto yy482;
     if (yych <= '\f') {
       if (yych <= 0x08)
-        goto yy474;
+        goto yy486;
       if (yych <= '\n')
-        goto yy472;
-      goto yy474;
+        goto yy484;
+      goto yy486;
     } else {
       if (yych <= '\r')
-        goto yy472;
+        goto yy484;
       if (yych != '#')
-        goto yy474;
+        goto yy486;
     }
     yych = *++p;
     if (yybm[0 + yych] & 128)
-      goto yy470;
+      goto yy482;
     if (yych <= '\f') {
       if (yych <= 0x08)
-        goto yy474;
+        goto yy486;
       if (yych <= '\n')
-        goto yy472;
-      goto yy474;
+        goto yy484;
+      goto yy486;
     } else {
       if (yych <= '\r')
-        goto yy472;
+        goto yy484;
       if (yych != '#')
-        goto yy474;
+        goto yy486;
     }
     yych = *++p;
     if (yybm[0 + yych] & 128)
-      goto yy470;
+      goto yy482;
     if (yych <= 0x08)
-      goto yy474;
+      goto yy486;
     if (yych <= '\n')
-      goto yy472;
+      goto yy484;
     if (yych == '\r')
-      goto yy472;
-    goto yy474;
+      goto yy484;
+    goto yy486;
   }
 }
 
@@ -8742,121 +8682,121 @@ bufsize_t _scan_setext_heading_line(const unsigned char *p) {
         0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0,  0, 0, 0};
     yych = *p;
     if (yych == '-')
-      goto yy478;
+      goto yy490;
     if (yych == '=')
-      goto yy479;
+      goto yy491;
     ++p;
-  yy477: { return 0; }
-  yy478:
+  yy489: { return 0; }
+  yy490:
     yych = *(marker = ++p);
     if (yybm[0 + yych] & 64)
-      goto yy484;
+      goto yy496;
     if (yych <= '\f') {
       if (yych <= 0x08)
-        goto yy477;
+        goto yy489;
       if (yych <= '\n')
-        goto yy481;
-      goto yy477;
+        goto yy493;
+      goto yy489;
     } else {
       if (yych <= '\r')
-        goto yy481;
+        goto yy493;
       if (yych == ' ')
-        goto yy481;
-      goto yy477;
+        goto yy493;
+      goto yy489;
     }
-  yy479:
+  yy491:
     yych = *(marker = ++p);
     if (yybm[0 + yych] & 128)
-      goto yy488;
+      goto yy500;
     if (yych <= '\f') {
       if (yych <= 0x08)
-        goto yy477;
+        goto yy489;
       if (yych <= '\n')
-        goto yy486;
-      goto yy477;
+        goto yy498;
+      goto yy489;
     } else {
       if (yych <= '\r')
-        goto yy486;
+        goto yy498;
       if (yych == ' ')
-        goto yy486;
-      goto yy477;
+        goto yy498;
+      goto yy489;
     }
-  yy480:
+  yy492:
     yych = *++p;
-  yy481:
+  yy493:
     if (yybm[0 + yych] & 32)
-      goto yy480;
+      goto yy492;
     if (yych <= 0x08)
-      goto yy482;
+      goto yy494;
     if (yych <= '\n')
-      goto yy483;
+      goto yy495;
     if (yych == '\r')
-      goto yy483;
-  yy482:
+      goto yy495;
+  yy494:
     p = marker;
-    goto yy477;
-  yy483:
+    goto yy489;
+  yy495:
     ++p;
     {
       return 2;
     }
-  yy484:
+  yy496:
     yych = *++p;
     if (yybm[0 + yych] & 32)
-      goto yy480;
+      goto yy492;
     if (yych <= '\f') {
       if (yych <= 0x08)
-        goto yy482;
+        goto yy494;
       if (yych <= '\n')
-        goto yy483;
-      goto yy482;
+        goto yy495;
+      goto yy494;
     } else {
       if (yych <= '\r')
-        goto yy483;
+        goto yy495;
       if (yych == '-')
-        goto yy484;
-      goto yy482;
+        goto yy496;
+      goto yy494;
     }
-  yy485:
+  yy497:
     yych = *++p;
-  yy486:
+  yy498:
     if (yych <= '\f') {
       if (yych <= 0x08)
-        goto yy482;
+        goto yy494;
       if (yych <= '\t')
-        goto yy485;
+        goto yy497;
       if (yych >= '\v')
-        goto yy482;
+        goto yy494;
     } else {
       if (yych <= '\r')
-        goto yy487;
+        goto yy499;
       if (yych == ' ')
-        goto yy485;
-      goto yy482;
+        goto yy497;
+      goto yy494;
     }
-  yy487:
+  yy499:
     ++p;
     {
       return 1;
     }
-  yy488:
+  yy500:
     yych = *++p;
     if (yybm[0 + yych] & 128)
-      goto yy488;
+      goto yy500;
     if (yych <= '\f') {
       if (yych <= 0x08)
-        goto yy482;
+        goto yy494;
       if (yych <= '\t')
-        goto yy485;
+        goto yy497;
       if (yych <= '\n')
-        goto yy487;
-      goto yy482;
+        goto yy499;
+      goto yy494;
     } else {
       if (yych <= '\r')
-        goto yy487;
+        goto yy499;
       if (yych == ' ')
-        goto yy485;
-      goto yy482;
+        goto yy497;
+      goto yy494;
     }
   }
 }
@@ -8890,96 +8830,96 @@ bufsize_t _scan_open_code_fence(const unsigned char *p) {
         192, 192, 192, 192};
     yych = *p;
     if (yych == '`')
-      goto yy491;
+      goto yy503;
     if (yych == '~')
-      goto yy492;
+      goto yy504;
     ++p;
-  yy490: { return 0; }
-  yy491:
+  yy502: { return 0; }
+  yy503:
     yych = *(marker = ++p);
     if (yych == '`')
-      goto yy493;
-    goto yy490;
-  yy492:
+      goto yy505;
+    goto yy502;
+  yy504:
     yych = *(marker = ++p);
     if (yych == '~')
-      goto yy495;
-    goto yy490;
-  yy493:
+      goto yy507;
+    goto yy502;
+  yy505:
     yych = *++p;
     if (yybm[0 + yych] & 16)
-      goto yy496;
-  yy494:
+      goto yy508;
+  yy506:
     p = marker;
-    goto yy490;
-  yy495:
+    goto yy502;
+  yy507:
     yych = *++p;
     if (yybm[0 + yych] & 32)
-      goto yy497;
-    goto yy494;
-  yy496:
+      goto yy509;
+    goto yy506;
+  yy508:
     yych = *++p;
     if (yybm[0 + yych] & 16)
-      goto yy496;
+      goto yy508;
     if (yych <= '\n') {
       if (yych <= 0x00)
-        goto yy494;
+        goto yy506;
       if (yych <= '\t') {
         marker = p;
-        goto yy498;
+        goto yy510;
       }
       marker = p;
-      goto yy499;
+      goto yy511;
     } else {
       if (yych == '\r') {
         marker = p;
-        goto yy499;
+        goto yy511;
       }
       marker = p;
-      goto yy498;
+      goto yy510;
     }
-  yy497:
+  yy509:
     yych = *++p;
     if (yybm[0 + yych] & 32)
-      goto yy497;
+      goto yy509;
     if (yych <= '\n') {
       if (yych <= 0x00)
-        goto yy494;
+        goto yy506;
       if (yych <= '\t') {
         marker = p;
-        goto yy500;
+        goto yy512;
       }
       marker = p;
-      goto yy501;
+      goto yy513;
     } else {
       if (yych == '\r') {
         marker = p;
-        goto yy501;
+        goto yy513;
       }
       marker = p;
-      goto yy500;
+      goto yy512;
     }
-  yy498:
+  yy510:
     yych = *++p;
     if (yybm[0 + yych] & 64)
-      goto yy498;
+      goto yy510;
     if (yych <= 0x00)
-      goto yy494;
+      goto yy506;
     if (yych >= 0x0E)
-      goto yy494;
-  yy499:
+      goto yy506;
+  yy511:
     ++p;
     p = marker;
     {
       return (bufsize_t)(p - start);
     }
-  yy500:
+  yy512:
     yych = *++p;
     if (yybm[0 + yych] & 128)
-      goto yy500;
+      goto yy512;
     if (yych <= 0x00)
-      goto yy494;
-  yy501:
+      goto yy506;
+  yy513:
     ++p;
     p = marker;
     {
@@ -9010,120 +8950,120 @@ bufsize_t _scan_close_code_fence(const unsigned char *p) {
         0, 0, 0, 0, 0, 0, 0, 0, 0,  0,   0,   0, 0, 0};
     yych = *p;
     if (yych == '`')
-      goto yy504;
+      goto yy516;
     if (yych == '~')
-      goto yy505;
+      goto yy517;
     ++p;
-  yy503: { return 0; }
-  yy504:
+  yy515: { return 0; }
+  yy516:
     yych = *(marker = ++p);
     if (yych == '`')
-      goto yy506;
-    goto yy503;
-  yy505:
+      goto yy518;
+    goto yy515;
+  yy517:
     yych = *(marker = ++p);
     if (yych == '~')
-      goto yy508;
-    goto yy503;
-  yy506:
+      goto yy520;
+    goto yy515;
+  yy518:
     yych = *++p;
     if (yybm[0 + yych] & 32)
-      goto yy509;
-  yy507:
+      goto yy521;
+  yy519:
     p = marker;
-    goto yy503;
-  yy508:
+    goto yy515;
+  yy520:
     yych = *++p;
     if (yybm[0 + yych] & 64)
-      goto yy510;
-    goto yy507;
-  yy509:
+      goto yy522;
+    goto yy519;
+  yy521:
     yych = *++p;
     if (yybm[0 + yych] & 32)
-      goto yy509;
+      goto yy521;
     if (yych <= '\f') {
       if (yych <= 0x08)
-        goto yy507;
+        goto yy519;
       if (yych <= '\t') {
         marker = p;
-        goto yy511;
+        goto yy523;
       }
       if (yych <= '\n') {
         marker = p;
-        goto yy512;
+        goto yy524;
       }
-      goto yy507;
+      goto yy519;
     } else {
       if (yych <= '\r') {
         marker = p;
-        goto yy512;
+        goto yy524;
       }
       if (yych == ' ') {
         marker = p;
-        goto yy511;
+        goto yy523;
       }
-      goto yy507;
+      goto yy519;
     }
-  yy510:
+  yy522:
     yych = *++p;
     if (yybm[0 + yych] & 64)
-      goto yy510;
+      goto yy522;
     if (yych <= '\f') {
       if (yych <= 0x08)
-        goto yy507;
+        goto yy519;
       if (yych <= '\t') {
         marker = p;
-        goto yy513;
+        goto yy525;
       }
       if (yych <= '\n') {
         marker = p;
-        goto yy514;
+        goto yy526;
       }
-      goto yy507;
+      goto yy519;
     } else {
       if (yych <= '\r') {
         marker = p;
-        goto yy514;
+        goto yy526;
       }
       if (yych == ' ') {
         marker = p;
-        goto yy513;
+        goto yy525;
       }
-      goto yy507;
+      goto yy519;
     }
-  yy511:
+  yy523:
     yych = *++p;
     if (yybm[0 + yych] & 128)
-      goto yy511;
+      goto yy523;
     if (yych <= 0x08)
-      goto yy507;
+      goto yy519;
     if (yych <= '\n')
-      goto yy512;
+      goto yy524;
     if (yych != '\r')
-      goto yy507;
-  yy512:
+      goto yy519;
+  yy524:
     ++p;
     p = marker;
     {
       return (bufsize_t)(p - start);
     }
-  yy513:
+  yy525:
     yych = *++p;
     if (yych <= '\f') {
       if (yych <= 0x08)
-        goto yy507;
+        goto yy519;
       if (yych <= '\t')
-        goto yy513;
+        goto yy525;
       if (yych >= '\v')
-        goto yy507;
+        goto yy519;
     } else {
       if (yych <= '\r')
-        goto yy514;
+        goto yy526;
       if (yych == ' ')
-        goto yy513;
-      goto yy507;
+        goto yy525;
+      goto yy519;
     }
-  yy514:
+  yy526:
     ++p;
     p = marker;
     {
@@ -9132,375 +9072,370 @@ bufsize_t _scan_close_code_fence(const unsigned char *p) {
   }
 }
 
-bufsize_t _scan_formula_block_start(const unsigned char *p)
-{
+bufsize_t _scan_formula_block_start(const unsigned char *p) {
   const unsigned char *marker = NULL;
   const unsigned char *start = p;
 
-#line 17916 "src/scanners.c"
-{
-	unsigned char yych;
-	yych = *p;
-	switch (yych) {
-		case '$': goto yy621;
-		case '\\': goto yy622;
-		default: goto yy619;
-	}
-yy619:
-	++p;
-yy620:
-#line 396 "src/scanners.re"
-	{ return 0; }
-#line 17930 "src/scanners.c"
-yy621:
-	yych = *(marker = ++p);
-	switch (yych) {
-		case '$': goto yy623;
-		default: goto yy620;
-	}
-yy622:
-	yych = *(marker = ++p);
-	switch (yych) {
-		case 'B':
-		case 'b': goto yy625;
-		default: goto yy620;
-	}
-yy623:
-	yych = *++p;
-	switch (yych) {
-		case '\n': goto yy626;
-		case '\r': goto yy627;
-		default: goto yy624;
-	}
-yy624:
-	p = marker;
-	goto yy620;
-yy625:
-	yych = *++p;
-	switch (yych) {
-		case 'E':
-		case 'e': goto yy628;
-		default: goto yy624;
-	}
-yy626:
-	++p;
-#line 394 "src/scanners.re"
-	{ return (bufsize_t)(p - start); }
-#line 17965 "src/scanners.c"
-yy627:
-	yych = *++p;
-	switch (yych) {
-		case '\n': goto yy626;
-		default: goto yy624;
-	}
-yy628:
-	yych = *++p;
-	switch (yych) {
-		case 'G':
-		case 'g': goto yy629;
-		default: goto yy624;
-	}
-yy629:
-	yych = *++p;
-	switch (yych) {
-		case 'I':
-		case 'i': goto yy630;
-		default: goto yy624;
-	}
-yy630:
-	yych = *++p;
-	switch (yych) {
-		case 'N':
-		case 'n': goto yy631;
-		default: goto yy624;
-	}
-yy631:
-	yych = *++p;
-	switch (yych) {
-		case '{': goto yy632;
-		default: goto yy624;
-	}
-yy632:
-	yych = *++p;
-	switch (yych) {
-		case '}': goto yy624;
-		default: goto yy634;
-	}
-yy633:
-	yych = *++p;
-yy634:
-	switch (yych) {
-		case 0x00:
-		case '\n':
-		case '\r': goto yy624;
-		case '}': goto yy635;
-		default: goto yy633;
-	}
-yy635:
-	yych = *++p;
-	switch (yych) {
-		case '\n': goto yy636;
-		case '\r': goto yy637;
-		default: goto yy624;
-	}
-yy636:
-	++p;
-#line 395 "src/scanners.re"
-	{ return (bufsize_t)(p - start); }
-#line 18026 "src/scanners.c"
-yy637:
-	yych = *++p;
-	switch (yych) {
-		case '\n': goto yy636;
-		default: goto yy624;
-	}
-}
-#line 397 "src/scanners.re"
-
+  {
+    unsigned char yych;
+    static const unsigned char yybm[256] = {
+        0,   128, 128, 128, 128, 128, 128, 128, 128, 128, 0,   128, 128, 0,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 0,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128};
+    yych = *p;
+    if (yych == '$')
+      goto yy529;
+    if (yych == '\\')
+      goto yy530;
+    ++p;
+  yy528: { return 0; }
+  yy529:
+    yych = *(marker = ++p);
+    if (yych == '$')
+      goto yy531;
+    goto yy528;
+  yy530:
+    yych = *(marker = ++p);
+    if (yych == 'B')
+      goto yy533;
+    if (yych == 'b')
+      goto yy533;
+    goto yy528;
+  yy531:
+    yych = *++p;
+    if (yych == '\n')
+      goto yy534;
+    if (yych == '\r')
+      goto yy535;
+  yy532:
+    p = marker;
+    goto yy528;
+  yy533:
+    yych = *++p;
+    if (yych == 'E')
+      goto yy536;
+    if (yych == 'e')
+      goto yy536;
+    goto yy532;
+  yy534:
+    ++p;
+    {
+      return (bufsize_t)(p - start);
+    }
+  yy535:
+    yych = *++p;
+    if (yych == '\n')
+      goto yy534;
+    goto yy532;
+  yy536:
+    yych = *++p;
+    if (yych == 'G')
+      goto yy537;
+    if (yych != 'g')
+      goto yy532;
+  yy537:
+    yych = *++p;
+    if (yych == 'I')
+      goto yy538;
+    if (yych != 'i')
+      goto yy532;
+  yy538:
+    yych = *++p;
+    if (yych == 'N')
+      goto yy539;
+    if (yych != 'n')
+      goto yy532;
+  yy539:
+    yych = *++p;
+    if (yych != '{')
+      goto yy532;
+    yych = *++p;
+    if (yych == '}')
+      goto yy532;
+    goto yy541;
+  yy540:
+    yych = *++p;
+  yy541:
+    if (yybm[0 + yych] & 128)
+      goto yy540;
+    if (yych <= '\r')
+      goto yy532;
+    yych = *++p;
+    if (yych == '\n')
+      goto yy542;
+    if (yych == '\r')
+      goto yy543;
+    goto yy532;
+  yy542:
+    ++p;
+    {
+      return (bufsize_t)(p - start);
+    }
+  yy543:
+    yych = *++p;
+    if (yych == '\n')
+      goto yy542;
+    goto yy532;
+  }
 }
 
-bufsize_t _scan_formula_block_end(const unsigned char *p)
-{
+bufsize_t _scan_formula_block_end(const unsigned char *p) {
   const unsigned char *marker = NULL;
   const unsigned char *start = p;
 
-#line 18043 "src/scanners.c"
-{
-	unsigned char yych;
-	yych = *p;
-	switch (yych) {
-		case '$': goto yy641;
-		case '\\': goto yy642;
-		default: goto yy639;
-	}
-yy639:
-	++p;
-yy640:
-#line 407 "src/scanners.re"
-	{ return 0; }
-#line 18057 "src/scanners.c"
-yy641:
-	yych = *(marker = ++p);
-	switch (yych) {
-		case '$': goto yy643;
-		default: goto yy640;
-	}
-yy642:
-	yych = *(marker = ++p);
-	switch (yych) {
-		case 'E':
-		case 'e': goto yy645;
-		default: goto yy640;
-	}
-yy643:
-	yych = *++p;
-	switch (yych) {
-		case '\n': goto yy646;
-		case '\r': goto yy647;
-		default: goto yy644;
-	}
-yy644:
-	p = marker;
-	goto yy640;
-yy645:
-	yych = *++p;
-	switch (yych) {
-		case 'N':
-		case 'n': goto yy648;
-		default: goto yy644;
-	}
-yy646:
-	++p;
-#line 405 "src/scanners.re"
-	{ return (bufsize_t)(p - start); }
-#line 18092 "src/scanners.c"
-yy647:
-	yych = *++p;
-	switch (yych) {
-		case '\n': goto yy646;
-		default: goto yy644;
-	}
-yy648:
-	yych = *++p;
-	switch (yych) {
-		case 'D':
-		case 'd': goto yy649;
-		default: goto yy644;
-	}
-yy649:
-	yych = *++p;
-	switch (yych) {
-		case '{': goto yy650;
-		default: goto yy644;
-	}
-yy650:
-	yych = *++p;
-	switch (yych) {
-		case '}': goto yy644;
-		default: goto yy652;
-	}
-yy651:
-	yych = *++p;
-yy652:
-	switch (yych) {
-		case 0x00:
-		case '\n':
-		case '\r': goto yy644;
-		case '}': goto yy653;
-		default: goto yy651;
-	}
-yy653:
-	yych = *++p;
-	switch (yych) {
-		case '\n': goto yy654;
-		case '\r': goto yy655;
-		default: goto yy644;
-	}
-yy654:
-	++p;
-#line 406 "src/scanners.re"
-	{ return (bufsize_t)(p - start); }
-#line 18139 "src/scanners.c"
-yy655:
-	yych = *++p;
-	switch (yych) {
-		case '\n': goto yy654;
-		default: goto yy644;
-	}
+  {
+    unsigned char yych;
+    static const unsigned char yybm[256] = {
+        0,   128, 128, 128, 128, 128, 128, 128, 128, 128, 0,   128, 128, 0,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 0,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
+        128, 128, 128, 128};
+    yych = *p;
+    if (yych == '$')
+      goto yy546;
+    if (yych == '\\')
+      goto yy547;
+    ++p;
+  yy545: { return 0; }
+  yy546:
+    yych = *(marker = ++p);
+    if (yych == '$')
+      goto yy548;
+    goto yy545;
+  yy547:
+    yych = *(marker = ++p);
+    if (yych == 'E')
+      goto yy550;
+    if (yych == 'e')
+      goto yy550;
+    goto yy545;
+  yy548:
+    yych = *++p;
+    if (yych == '\n')
+      goto yy551;
+    if (yych == '\r')
+      goto yy552;
+  yy549:
+    p = marker;
+    goto yy545;
+  yy550:
+    yych = *++p;
+    if (yych == 'N')
+      goto yy553;
+    if (yych == 'n')
+      goto yy553;
+    goto yy549;
+  yy551:
+    ++p;
+    {
+      return (bufsize_t)(p - start);
+    }
+  yy552:
+    yych = *++p;
+    if (yych == '\n')
+      goto yy551;
+    goto yy549;
+  yy553:
+    yych = *++p;
+    if (yych == 'D')
+      goto yy554;
+    if (yych != 'd')
+      goto yy549;
+  yy554:
+    yych = *++p;
+    if (yych != '{')
+      goto yy549;
+    yych = *++p;
+    if (yych == '}')
+      goto yy549;
+    goto yy556;
+  yy555:
+    yych = *++p;
+  yy556:
+    if (yybm[0 + yych] & 128)
+      goto yy555;
+    if (yych <= '\r')
+      goto yy549;
+    yych = *++p;
+    if (yych == '\n')
+      goto yy557;
+    if (yych == '\r')
+      goto yy558;
+    goto yy549;
+  yy557:
+    ++p;
+    {
+      return (bufsize_t)(p - start);
+    }
+  yy558:
+    yych = *++p;
+    if (yych == '\n')
+      goto yy557;
+    goto yy549;
+  }
 }
-#line 408 "src/scanners.re"
 
-}
-
-bufsize_t _scan_frontmatter_start(const unsigned char *p)
-{
+bufsize_t _scan_frontmatter_start(const unsigned char *p) {
   const unsigned char *marker = NULL;
   const unsigned char *start = p;
 
-#line 18156 "src/scanners.c"
-{
-	unsigned char yych;
-	yych = *p;
-	switch (yych) {
-		case '-': goto yy659;
-		default: goto yy657;
-	}
-yy657:
-	++p;
-yy658:
-#line 417 "src/scanners.re"
-	{ return 0; }
-#line 18169 "src/scanners.c"
-yy659:
-	yych = *(marker = ++p);
-	switch (yych) {
-		case '-': goto yy660;
-		default: goto yy658;
-	}
-yy660:
-	yych = *++p;
-	switch (yych) {
-		case '-': goto yy662;
-		default: goto yy661;
-	}
-yy661:
-	p = marker;
-	goto yy658;
-yy662:
-	yych = *++p;
-	switch (yych) {
-		case '\t':
-		case ' ': goto yy662;
-		case '\n': goto yy663;
-		case '\r': goto yy664;
-		default: goto yy661;
-	}
-yy663:
-	++p;
-#line 416 "src/scanners.re"
-	{ return (bufsize_t)(p - start); }
-#line 18198 "src/scanners.c"
-yy664:
-	yych = *++p;
-	switch (yych) {
-		case '\n': goto yy663;
-		default: goto yy661;
-	}
+  {
+    unsigned char yych;
+    static const unsigned char yybm[256] = {
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0};
+    yych = *p;
+    if (yych == '-')
+      goto yy561;
+    ++p;
+  yy560: { return 0; }
+  yy561:
+    yych = *(marker = ++p);
+    if (yych != '-')
+      goto yy560;
+    yych = *++p;
+    if (yych == '-')
+      goto yy563;
+  yy562:
+    p = marker;
+    goto yy560;
+  yy563:
+    yych = *++p;
+    if (yybm[0 + yych] & 128)
+      goto yy563;
+    if (yych <= 0x08)
+      goto yy562;
+    if (yych <= '\n')
+      goto yy564;
+    if (yych == '\r')
+      goto yy565;
+    goto yy562;
+  yy564:
+    ++p;
+    {
+      return (bufsize_t)(p - start);
+    }
+  yy565:
+    yych = *++p;
+    if (yych == '\n')
+      goto yy564;
+    goto yy562;
+  }
 }
-#line 418 "src/scanners.re"
 
-}
-
-bufsize_t _scan_frontmatter_end(const unsigned char *p)
-{
+bufsize_t _scan_frontmatter_end(const unsigned char *p) {
   const unsigned char *marker = NULL;
   const unsigned char *start = p;
 
-#line 18215 "src/scanners.c"
-{
-	unsigned char yych;
-	yych = *p;
-	switch (yych) {
-		case '-': goto yy668;
-		case '.': goto yy669;
-		default: goto yy666;
-	}
-yy666:
-	++p;
-yy667:
-#line 427 "src/scanners.re"
-	{ return 0; }
-#line 18229 "src/scanners.c"
-yy668:
-	yych = *(marker = ++p);
-	switch (yych) {
-		case '-': goto yy670;
-		default: goto yy667;
-	}
-yy669:
-	yych = *(marker = ++p);
-	switch (yych) {
-		case '.': goto yy672;
-		default: goto yy667;
-	}
-yy670:
-	yych = *++p;
-	switch (yych) {
-		case '-': goto yy673;
-		default: goto yy671;
-	}
-yy671:
-	p = marker;
-	goto yy667;
-yy672:
-	yych = *++p;
-	switch (yych) {
-		case '.': goto yy673;
-		default: goto yy671;
-	}
-yy673:
-	yych = *++p;
-	switch (yych) {
-		case '\t':
-		case ' ': goto yy673;
-		case '\n': goto yy674;
-		case '\r': goto yy675;
-		default: goto yy671;
-	}
-yy674:
-	++p;
-#line 426 "src/scanners.re"
-	{ return (bufsize_t)(p - start); }
-#line 18270 "src/scanners.c"
-yy675:
-	yych = *++p;
-	switch (yych) {
-		case '\n': goto yy674;
-		default: goto yy671;
-	}
-}
-#line 428 "src/scanners.re"
-
+  {
+    unsigned char yych;
+    static const unsigned char yybm[256] = {
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   0,   0, 0, 0};
+    yych = *p;
+    if (yych <= ',')
+      goto yy567;
+    if (yych <= '-')
+      goto yy569;
+    if (yych <= '.')
+      goto yy570;
+  yy567:
+    ++p;
+  yy568: { return 0; }
+  yy569:
+    yych = *(marker = ++p);
+    if (yych == '-')
+      goto yy571;
+    goto yy568;
+  yy570:
+    yych = *(marker = ++p);
+    if (yych == '.')
+      goto yy573;
+    goto yy568;
+  yy571:
+    yych = *++p;
+    if (yych == '-')
+      goto yy574;
+  yy572:
+    p = marker;
+    goto yy568;
+  yy573:
+    yych = *++p;
+    if (yych != '.')
+      goto yy572;
+  yy574:
+    yych = *++p;
+    if (yybm[0 + yych] & 128)
+      goto yy574;
+    if (yych <= 0x08)
+      goto yy572;
+    if (yych <= '\n')
+      goto yy575;
+    if (yych == '\r')
+      goto yy576;
+    goto yy572;
+  yy575:
+    ++p;
+    {
+      return (bufsize_t)(p - start);
+    }
+  yy576:
+    yych = *++p;
+    if (yych == '\n')
+      goto yy575;
+    goto yy572;
+  }
 }
 
 // Returns positive value if a URL begins in a way that is potentially
@@ -9516,305 +9451,305 @@ bufsize_t _scan_dangerous_url(const unsigned char *p) {
     if (yych <= 'V') {
       if (yych <= 'F') {
         if (yych == 'D')
-          goto yy517;
+          goto yy579;
         if (yych >= 'F')
-          goto yy518;
+          goto yy580;
       } else {
         if (yych == 'J')
-          goto yy519;
+          goto yy581;
         if (yych >= 'V')
-          goto yy520;
+          goto yy582;
       }
     } else {
       if (yych <= 'f') {
         if (yych == 'd')
-          goto yy517;
+          goto yy579;
         if (yych >= 'f')
-          goto yy518;
+          goto yy580;
       } else {
         if (yych <= 'j') {
           if (yych >= 'j')
-            goto yy519;
+            goto yy581;
         } else {
           if (yych == 'v')
-            goto yy520;
+            goto yy582;
         }
       }
     }
     ++p;
-  yy516: { return 0; }
-  yy517:
+  yy578: { return 0; }
+  yy579:
     yyaccept = 0;
     yych = *(marker = ++p);
     if (yych == 'A')
-      goto yy521;
+      goto yy583;
     if (yych == 'a')
-      goto yy521;
-    goto yy516;
-  yy518:
+      goto yy583;
+    goto yy578;
+  yy580:
     yyaccept = 0;
     yych = *(marker = ++p);
     if (yych == 'I')
-      goto yy523;
+      goto yy585;
     if (yych == 'i')
-      goto yy523;
-    goto yy516;
-  yy519:
+      goto yy585;
+    goto yy578;
+  yy581:
     yyaccept = 0;
     yych = *(marker = ++p);
     if (yych == 'A')
-      goto yy524;
+      goto yy586;
     if (yych == 'a')
-      goto yy524;
-    goto yy516;
-  yy520:
+      goto yy586;
+    goto yy578;
+  yy582:
     yyaccept = 0;
     yych = *(marker = ++p);
     if (yych == 'B')
-      goto yy525;
+      goto yy587;
     if (yych == 'b')
-      goto yy525;
-    goto yy516;
-  yy521:
+      goto yy587;
+    goto yy578;
+  yy583:
     yych = *++p;
     if (yych == 'T')
-      goto yy526;
+      goto yy588;
     if (yych == 't')
-      goto yy526;
-  yy522:
+      goto yy588;
+  yy584:
     p = marker;
     if (yyaccept == 0)
-      goto yy516;
+      goto yy578;
     else
-      goto yy534;
-  yy523:
+      goto yy596;
+  yy585:
     yych = *++p;
     if (yych == 'L')
-      goto yy527;
+      goto yy589;
     if (yych == 'l')
-      goto yy527;
-    goto yy522;
-  yy524:
+      goto yy589;
+    goto yy584;
+  yy586:
     yych = *++p;
     if (yych == 'V')
-      goto yy528;
+      goto yy590;
     if (yych == 'v')
-      goto yy528;
-    goto yy522;
-  yy525:
+      goto yy590;
+    goto yy584;
+  yy587:
     yych = *++p;
     if (yych == 'S')
-      goto yy529;
+      goto yy591;
     if (yych == 's')
-      goto yy529;
-    goto yy522;
-  yy526:
+      goto yy591;
+    goto yy584;
+  yy588:
     yych = *++p;
     if (yych == 'A')
-      goto yy530;
+      goto yy592;
     if (yych == 'a')
-      goto yy530;
-    goto yy522;
-  yy527:
+      goto yy592;
+    goto yy584;
+  yy589:
     yych = *++p;
     if (yych == 'E')
-      goto yy531;
+      goto yy593;
     if (yych == 'e')
-      goto yy531;
-    goto yy522;
-  yy528:
+      goto yy593;
+    goto yy584;
+  yy590:
     yych = *++p;
     if (yych == 'A')
-      goto yy525;
+      goto yy587;
     if (yych == 'a')
-      goto yy525;
-    goto yy522;
-  yy529:
+      goto yy587;
+    goto yy584;
+  yy591:
     yych = *++p;
     if (yych == 'C')
-      goto yy532;
+      goto yy594;
     if (yych == 'c')
-      goto yy532;
-    goto yy522;
-  yy530:
+      goto yy594;
+    goto yy584;
+  yy592:
     yych = *++p;
     if (yych == ':')
-      goto yy533;
-    goto yy522;
-  yy531:
+      goto yy595;
+    goto yy584;
+  yy593:
     yych = *++p;
     if (yych == ':')
-      goto yy535;
-    goto yy522;
-  yy532:
+      goto yy597;
+    goto yy584;
+  yy594:
     yych = *++p;
     if (yych == 'R')
-      goto yy536;
+      goto yy598;
     if (yych == 'r')
-      goto yy536;
-    goto yy522;
-  yy533:
+      goto yy598;
+    goto yy584;
+  yy595:
     yyaccept = 1;
     yych = *(marker = ++p);
     if (yych == 'I')
-      goto yy537;
+      goto yy599;
     if (yych == 'i')
-      goto yy537;
-  yy534: { return (bufsize_t)(p - start); }
-  yy535:
+      goto yy599;
+  yy596: { return (bufsize_t)(p - start); }
+  yy597:
     ++p;
-    goto yy534;
-  yy536:
+    goto yy596;
+  yy598:
     yych = *++p;
     if (yych == 'I')
-      goto yy538;
+      goto yy600;
     if (yych == 'i')
-      goto yy538;
-    goto yy522;
-  yy537:
+      goto yy600;
+    goto yy584;
+  yy599:
     yych = *++p;
     if (yych == 'M')
-      goto yy539;
+      goto yy601;
     if (yych == 'm')
-      goto yy539;
-    goto yy522;
-  yy538:
+      goto yy601;
+    goto yy584;
+  yy600:
     yych = *++p;
     if (yych == 'P')
-      goto yy540;
+      goto yy602;
     if (yych == 'p')
-      goto yy540;
-    goto yy522;
-  yy539:
+      goto yy602;
+    goto yy584;
+  yy601:
     yych = *++p;
     if (yych == 'A')
-      goto yy541;
+      goto yy603;
     if (yych == 'a')
-      goto yy541;
-    goto yy522;
-  yy540:
+      goto yy603;
+    goto yy584;
+  yy602:
     yych = *++p;
     if (yych == 'T')
-      goto yy531;
+      goto yy593;
     if (yych == 't')
-      goto yy531;
-    goto yy522;
-  yy541:
+      goto yy593;
+    goto yy584;
+  yy603:
     yych = *++p;
     if (yych == 'G')
-      goto yy542;
+      goto yy604;
     if (yych != 'g')
-      goto yy522;
-  yy542:
+      goto yy584;
+  yy604:
     yych = *++p;
     if (yych == 'E')
-      goto yy543;
+      goto yy605;
     if (yych != 'e')
-      goto yy522;
-  yy543:
+      goto yy584;
+  yy605:
     yych = *++p;
     if (yych != '/')
-      goto yy522;
+      goto yy584;
     yych = *++p;
     if (yych <= 'W') {
       if (yych <= 'J') {
         if (yych == 'G')
-          goto yy544;
+          goto yy606;
         if (yych <= 'I')
-          goto yy522;
-        goto yy545;
+          goto yy584;
+        goto yy607;
       } else {
         if (yych == 'P')
-          goto yy546;
+          goto yy608;
         if (yych <= 'V')
-          goto yy522;
-        goto yy547;
+          goto yy584;
+        goto yy609;
       }
     } else {
       if (yych <= 'j') {
         if (yych == 'g')
-          goto yy544;
+          goto yy606;
         if (yych <= 'i')
-          goto yy522;
-        goto yy545;
+          goto yy584;
+        goto yy607;
       } else {
         if (yych <= 'p') {
           if (yych <= 'o')
-            goto yy522;
-          goto yy546;
+            goto yy584;
+          goto yy608;
         } else {
           if (yych == 'w')
-            goto yy547;
-          goto yy522;
+            goto yy609;
+          goto yy584;
         }
       }
     }
-  yy544:
+  yy606:
     yych = *++p;
     if (yych == 'I')
-      goto yy548;
+      goto yy610;
     if (yych == 'i')
-      goto yy548;
-    goto yy522;
-  yy545:
+      goto yy610;
+    goto yy584;
+  yy607:
     yych = *++p;
     if (yych == 'P')
-      goto yy549;
+      goto yy611;
     if (yych == 'p')
-      goto yy549;
-    goto yy522;
-  yy546:
+      goto yy611;
+    goto yy584;
+  yy608:
     yych = *++p;
     if (yych == 'N')
-      goto yy550;
+      goto yy612;
     if (yych == 'n')
-      goto yy550;
-    goto yy522;
-  yy547:
+      goto yy612;
+    goto yy584;
+  yy609:
     yych = *++p;
     if (yych == 'E')
-      goto yy551;
+      goto yy613;
     if (yych == 'e')
-      goto yy551;
-    goto yy522;
-  yy548:
+      goto yy613;
+    goto yy584;
+  yy610:
     yych = *++p;
     if (yych == 'F')
-      goto yy552;
+      goto yy614;
     if (yych == 'f')
-      goto yy552;
-    goto yy522;
-  yy549:
+      goto yy614;
+    goto yy584;
+  yy611:
     yych = *++p;
     if (yych == 'E')
-      goto yy550;
+      goto yy612;
     if (yych != 'e')
-      goto yy522;
-  yy550:
+      goto yy584;
+  yy612:
     yych = *++p;
     if (yych == 'G')
-      goto yy552;
+      goto yy614;
     if (yych == 'g')
-      goto yy552;
-    goto yy522;
-  yy551:
+      goto yy614;
+    goto yy584;
+  yy613:
     yych = *++p;
     if (yych == 'B')
-      goto yy553;
+      goto yy615;
     if (yych == 'b')
-      goto yy553;
-    goto yy522;
-  yy552:
+      goto yy615;
+    goto yy584;
+  yy614:
     ++p;
     {
       return 0;
     }
-  yy553:
+  yy615:
     yych = *++p;
     if (yych == 'P')
-      goto yy552;
+      goto yy614;
     if (yych == 'p')
-      goto yy552;
-    goto yy522;
+      goto yy614;
+    goto yy584;
   }
 }
