@@ -404,8 +404,9 @@ static int alerts_math_and_new_generic_nodes(void) {
 }
 
 static int footnote_identities_and_order(void) {
-  const char *source = "B[^b] then ^[inline *note*] and A[^a], B again[^b].\n\n"
-                       "[^a]: Alpha\n\n[^b]: Beta\n\n[^unused]: Hidden\n";
+  const char *source =
+      "B[^b] then ^[inline *note*] and A[^a], B again[^b], B third[^b].\n\n"
+      "[^a]: Alpha\n\n[^b]: Beta\n\n[^unused]: Hidden\n";
   cmark_html_options options = viewer_options();
   cmark_node *doc =
       cmark_parse_document(source, strlen(source), CMARK_OPT_VIEWER);
@@ -413,15 +414,22 @@ static int footnote_identities_and_order(void) {
   char *again = cmark_render_html_with_options(doc, &options);
   int ok = contains(html, "<sup class=\"footnote-ref\"><a href=\"#fn1\" "
                           "id=\"fnref1\">[1]</a></sup>") &&
-           contains(html, "href=\"#fn1\" id=\"fnref1:1\">[1:1]</a>") &&
+           contains(html, "href=\"#fn1\" id=\"fnref1:1\">[1]</a>") &&
+           contains(html, "href=\"#fn1\" id=\"fnref1:2\">[1]</a>") &&
+           excludes(html, "[1:1]") && excludes(html, "[1:2]") &&
            contains(html, "href=\"#fn2\" id=\"fnref2\">[2]</a>") &&
            contains(html, "href=\"#fn3\" id=\"fnref3\">[3]</a>") &&
            contains(html, "<hr class=\"footnotes-sep\" />") &&
            contains(html, "<ol class=\"footnotes-list\">") &&
            occurs(html, "id=\"fn1\"", 1) && occurs(html, "id=\"fn2\"", 1) &&
            occurs(html, "id=\"fn3\"", 1) &&
-           occurs(html, "class=\"footnote-backref\"", 4) &&
-           contains(html, "href=\"#fnref1:1\" class=\"footnote-backref\"") &&
+           occurs(html, "class=\"footnote-backref\"", 5) &&
+           contains(html, "href=\"#fnref1\" class=\"footnote-backref\">"
+                          "\xe2\x86\xa9\xef\xb8\x8e</a>") &&
+           contains(html, "href=\"#fnref1:1\" class=\"footnote-backref\">"
+                          "\xe2\x86\xa9\xef\xb8\x8e<sup>2</sup></a>") &&
+           contains(html, "href=\"#fnref1:2\" class=\"footnote-backref\">"
+                          "\xe2\x86\xa9\xef\xb8\x8e<sup>3</sup></a>") &&
            contains(html, "inline <em>note</em>") && excludes(html, "Hidden") &&
            precedes(html, "<li id=\"fn1\"", "<li id=\"fn2\"") &&
            precedes(html, "<li id=\"fn2\"", "<li id=\"fn3\"") &&

@@ -361,13 +361,8 @@ static void S_footnote_reference(cmark_node *node, struct render_state *state) {
     snprintf(number_text, sizeof(number_text), ":%u", occurrence);
     cmark_strbuf_puts(html, number_text);
   }
-  snprintf(number_text, sizeof(number_text), "\">[%d", number);
+  snprintf(number_text, sizeof(number_text), "\">[%d]</a></sup>", number);
   cmark_strbuf_puts(html, number_text);
-  if (occurrence) {
-    snprintf(number_text, sizeof(number_text), ":%u", occurrence);
-    cmark_strbuf_puts(html, number_text);
-  }
-  cmark_strbuf_puts(html, "]</a></sup>");
 }
 
 static void S_footnote_backlinks(struct render_state *state, int number) {
@@ -381,9 +376,13 @@ static void S_footnote_backlinks(struct render_state *state, int number) {
       snprintf(buffer, sizeof(buffer), ":%u", i);
       cmark_strbuf_puts(S_html(state), buffer);
     }
-    cmark_strbuf_puts(
-        S_html(state),
-        "\" class=\"footnote-backref\">\xe2\x86\xa9\xef\xb8\x8e</a>");
+    cmark_strbuf_puts(S_html(state),
+                      "\" class=\"footnote-backref\">\xe2\x86\xa9\xef\xb8\x8e");
+    if (i) {
+      snprintf(buffer, sizeof(buffer), "<sup>%u</sup>", i + 1);
+      cmark_strbuf_puts(S_html(state), buffer);
+    }
+    cmark_strbuf_puts(S_html(state), "</a>");
   }
 }
 
