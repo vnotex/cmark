@@ -25,6 +25,7 @@ add_library(cmark
   render.c
   scanners.c
   scanners.re
+  text_to_markdown.c
   utf8.c
   xml.c)
 cmark_add_compile_options(cmark)

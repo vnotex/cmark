@@ -738,7 +738,6 @@ static int scan_delims(subject *subj, unsigned char c, bool *can_open,
   int32_t after_char = 0;
   int32_t before_char = 0;
   int len;
-  bool left_flanking, right_flanking;
 
   if (subj->pos == 0) {
     before_char = 10;
@@ -770,31 +769,38 @@ static int scan_delims(subject *subj, unsigned char c, bool *can_open,
   if (len == -1) {
     after_char = 10;
   }
-  left_flanking = numdelims > 0 && !cmark_utf8proc_is_space(after_char) &&
-                  (!cmark_utf8proc_is_punctuation_or_symbol(after_char) ||
-                   cmark_utf8proc_is_space(before_char) ||
-                   cmark_utf8proc_is_punctuation_or_symbol(before_char));
-  right_flanking = numdelims > 0 && !cmark_utf8proc_is_space(before_char) &&
-                   (!cmark_utf8proc_is_punctuation_or_symbol(before_char) ||
-                    cmark_utf8proc_is_space(after_char) ||
-                    cmark_utf8proc_is_punctuation_or_symbol(after_char));
+  cmark_delimiter_flanking(c, before_char, after_char, can_open, can_close);
+  return numdelims;
+}
+
+void cmark_delimiter_flanking(unsigned char c, int32_t before_char,
+                              int32_t after_char, bool *can_open,
+                              bool *can_close) {
+  bool left_flanking = !cmark_utf8proc_is_space(after_char) &&
+                       (!cmark_utf8proc_is_punctuation_or_symbol(after_char) ||
+                        cmark_utf8proc_is_space(before_char) ||
+                        cmark_utf8proc_is_punctuation_or_symbol(before_char));
+  bool right_flanking =
+      !cmark_utf8proc_is_space(before_char) &&
+      (!cmark_utf8proc_is_punctuation_or_symbol(before_char) ||
+       cmark_utf8proc_is_space(after_char) ||
+       cmark_utf8proc_is_punctuation_or_symbol(after_char));
   if (c == '_') {
-    *can_open = left_flanking &&
-                (!right_flanking ||
-                 cmark_utf8proc_is_punctuation_or_symbol(before_char));
-    *can_close = right_flanking &&
-                 (!left_flanking ||
-                  cmark_utf8proc_is_punctuation_or_symbol(after_char));
+    *can_open =
+        left_flanking && (!right_flanking ||
+                          cmark_utf8proc_is_punctuation_or_symbol(before_char));
+    *can_close =
+        right_flanking &&
+        (!left_flanking || cmark_utf8proc_is_punctuation_or_symbol(after_char));
   } else if (c == '\'' || c == '"') {
     *can_open = left_flanking &&
-         (!right_flanking || before_char == '(' || before_char == '[') &&
-         before_char != ']' && before_char != ')';
+                (!right_flanking || before_char == '(' || before_char == '[') &&
+                before_char != ']' && before_char != ')';
     *can_close = right_flanking;
   } else {
     *can_open = left_flanking;
     *can_close = right_flanking;
   }
-  return numdelims;
 }
 
 /*
@@ -2815,6 +2821,52 @@ static bool linkify_email_boundary(const unsigned char *data, bufsize_t pos) {
   return bytes > 0 && (cmark_utf8proc_is_space(cp) || cp == 0xff5c);
 }
 
+// The parser and literal writer must agree on boundaries and how far to
+// advance after a failed match. Return zero when there is no further URL.
+static bufsize_t next_link(const unsigned char *data, bufsize_t len,
+                           bufsize_t *offset, const char **prefix,
+                           bufsize_t *host_start, bufsize_t *host_end) {
+  for (bufsize_t pos = *offset; pos < len;) {
+    if (linkify_word_before(data, pos)) {
+      ++pos;
+      continue;
+    }
+    bool fuzzy = pos == 0 || !strchr(".:/\\-_@", data[pos - 1]);
+    bufsize_t match = linkify_match(data + pos, len - pos, fuzzy,
+                                    linkify_email_boundary(data, pos), prefix,
+                                    host_start, host_end);
+    if (match) {
+      *offset = pos;
+      return match;
+    }
+    if (linkify_character(data + pos, len - pos, true) || data[pos] == '.') {
+      do {
+        ++pos;
+      } while (pos < len && (linkify_character(data + pos, len - pos, true) ||
+                             data[pos] == '.'));
+    } else {
+      ++pos;
+    }
+  }
+  return 0;
+}
+
+void cmark_protect_links(const unsigned char *data, bufsize_t len,
+                         unsigned char *escape) {
+  const char *prefix;
+  bufsize_t pos = 0, start, end;
+  while (next_link(data, len, &pos, &prefix, &start, &end)) {
+    // An escaped separator splits a text run. linkify_run then skips
+    // the rest of that word, including the host following a scheme.
+    while (pos < len && !strchr(".:/@", data[pos]))
+      ++pos;
+    if (pos < len)
+      escape[pos++] = 1;
+    while (pos < len && !linkify_space(data + pos, len - pos))
+      ++pos;
+  }
+}
+
 static void linkify_run(cmark_node *first, cmark_node *after) {
   cmark_strbuf joined = CMARK_BUF_INIT(first->mem);
   const unsigned char *data = first->data;
@@ -2849,30 +2901,12 @@ static void linkify_run(cmark_node *first, cmark_node *after) {
         ++pos;
       continue;
     }
-    if (linkify_word_before(data, pos)) {
-      ++pos;
-      continue;
-    }
     const char *prefix;
     bufsize_t host_start, host_end;
-    bool fuzzy_allowed = pos == 0 || !strchr(".:/\\-_@", data[pos - 1]);
-    bool email_allowed = linkify_email_boundary(data, pos);
     bufsize_t matched =
-        linkify_match(data + pos, len - pos, fuzzy_allowed, email_allowed,
-                      &prefix, &host_start, &host_end);
-    if (!matched) {
-      if (linkify_character(data + pos, len - pos, true) || data[pos] == '.') {
-        // Skip only the failed word, never a word after a separator. Starting
-        // this loop on whitespace would skip the next possible URL entirely.
-        do {
-          ++pos;
-        } while (pos < len && (linkify_character(data + pos, len - pos, true) ||
-                               data[pos] == '.'));
-      } else {
-        ++pos;
-      }
-      continue;
-    }
+        next_link(data, len, &pos, &prefix, &host_start, &host_end);
+    if (!matched)
+      break;
     if (pos > emitted) {
       cmark_node *text = linkify_text(first, &source, data, emitted, pos);
       cmark_node_insert_before(first, text);

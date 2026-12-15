@@ -729,6 +729,35 @@ char *cmark_render_man(cmark_node *root, int options, int width);
 CMARK_EXPORT
 char *cmark_render_commonmark(cmark_node *root, int options, int width);
 
+/** Literal fields, without the enclosing Markdown markers. Use INLINE for
+ * fragments separated by structural markup such as a generated <br>; it
+ * guards against delimiters pairing across fragments. Otherwise serialize
+ * the whole field, not individual words or arbitrary source selections.
+ */
+typedef enum {
+  CMARK_TEXT_PARAGRAPH,
+  CMARK_TEXT_INLINE,
+  CMARK_TEXT_ATX_HEADING,
+  CMARK_TEXT_SETEXT_HEADING,
+  CMARK_TEXT_LIST_ITEM,
+  CMARK_TEXT_TASK_ITEM,
+  CMARK_TEXT_LINK_LABEL,
+  CMARK_TEXT_IMAGE_ALT,
+  CMARK_TEXT_TABLE_CELL
+} cmark_text_context;
+
+/** Encode literal UTF-8 for the supplied parser options. Only PARAGRAPH
+ * accepts line endings: CRLF, CR and LF become hard breaks, or LF references
+ * at empty lines and edges. The caller supplies the surrounding structure
+ * (including a suitable representation for empty fields). No final newline
+ * is added. Returns NULL for NULL input, NUL bytes, malformed UTF-8, invalid
+ * context, unsupported line endings, size overflow or allocation failure.
+ * Free the result with cmark_get_default_mem_allocator()->free.
+ */
+CMARK_EXPORT
+char *cmark_text_to_markdown(const char *text, size_t len,
+                             cmark_text_context context, int parse_options);
+
 /** Render a 'node' tree as a LaTeX document.
  * It is the caller's responsibility to free the returned buffer.
  */

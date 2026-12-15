@@ -13,6 +13,7 @@ set(TEST_TARGETS
     footnote_tests
     wikilink_tests
     sourcepos_tests
+    text_to_markdown_tests
     viewer_tests
     viewer_html_tests)
 

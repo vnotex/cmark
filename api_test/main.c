@@ -1821,6 +1821,58 @@ static void smart_quotes_with_extensions(test_batch_runner *runner) {
   free(html);
 }
 
+static void text_to_markdown(test_batch_runner *runner) {
+  static const char *const invalid[] = {
+      "\x80",         "\xC0\xAF",         "\xE0\x80\x80",
+      "\xED\xA0\x80", "\xF4\x90\x80\x80", "abc\xC2",
+      "abc\xE2\x82",  "abc\xF0\x9F\x98",  "\xE2!\xA1"};
+  static const char bytes[] = {'A', '\xC3', '\xA9', '\n', '\0'};
+  static const char *const breaks[] = {"\rstart", "end\n", "a\r\nb"};
+  cmark_mem *mem = cmark_get_default_mem_allocator();
+  char *result = cmark_text_to_markdown(bytes, 3, CMARK_TEXT_INLINE, 0);
+  OK(runner, result && strcmp(result, "A\xC3\xA9") == 0,
+     "text encoder respects byte length and terminates output");
+  mem->free(result);
+
+  OK(runner, !cmark_text_to_markdown(NULL, 0, CMARK_TEXT_PARAGRAPH, 0),
+     "NULL is not an empty field");
+  OK(runner, !cmark_text_to_markdown(NULL, 1, CMARK_TEXT_PARAGRAPH, 0),
+     "NULL text rejected");
+  OK(runner, !cmark_text_to_markdown("a\0b", 3, CMARK_TEXT_PARAGRAPH, 0),
+     "embedded NUL rejected");
+  OK(runner,
+     !cmark_text_to_markdown(bytes, sizeof(bytes), CMARK_TEXT_PARAGRAPH, 0),
+     "NUL at end of supplied byte range rejected");
+  OK(runner, !cmark_text_to_markdown(bytes, 2, CMARK_TEXT_INLINE, 0),
+     "byte range ending inside UTF-8 character rejected");
+  OK(runner, !cmark_text_to_markdown("x", 1, (cmark_text_context)-1, 0),
+     "negative context rejected");
+  OK(runner,
+     !cmark_text_to_markdown(
+         "", 0, (cmark_text_context)(CMARK_TEXT_TABLE_CELL + 1), 0),
+     "invalid context rejected even for empty text");
+  for (size_t i = 0; i < sizeof(invalid) / sizeof(*invalid); ++i) {
+    OK(runner,
+       !cmark_text_to_markdown(invalid[i], strlen(invalid[i]),
+                               CMARK_TEXT_PARAGRAPH, 0),
+       "invalid UTF-8 rejected without validation option (case %d)", (int)i);
+  }
+  for (int i = CMARK_TEXT_PARAGRAPH; i <= CMARK_TEXT_TABLE_CELL; ++i) {
+    cmark_text_context context = (cmark_text_context)i;
+    result = cmark_text_to_markdown("ignored", 0, context, CMARK_OPT_VIEWER);
+    OK(runner, result && !*result, "allocated empty output in context %d", i);
+    mem->free(result);
+    if (context == CMARK_TEXT_PARAGRAPH)
+      continue;
+    for (size_t j = 0; j < sizeof(breaks) / sizeof(*breaks); ++j) {
+      OK(runner,
+         !cmark_text_to_markdown(breaks[j], strlen(breaks[j]), context,
+                                 CMARK_OPT_VIEWER),
+         "line ending %d rejected in context %d", (int)j, i);
+    }
+  }
+}
+
 int main(void) {
   int retval;
   test_batch_runner *runner = test_batch_runner_new();
@@ -1860,6 +1912,7 @@ int main(void) {
   effective_reference_destination_pos(runner);
   source_pos_after_reference_definitions(runner);
   smart_quotes_with_extensions(runner);
+  text_to_markdown(runner);
 
   test_print_summary(runner);
   retval = test_ok(runner) ? 0 : 1;

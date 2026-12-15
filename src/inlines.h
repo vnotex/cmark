@@ -9,6 +9,12 @@
 extern "C" {
 #endif
 
+void cmark_delimiter_flanking(unsigned char c, int32_t before_char,
+                              int32_t after_char, bool *can_open,
+                              bool *can_close);
+void cmark_protect_links(const unsigned char *data, bufsize_t len,
+                         unsigned char *escape);
+
 void cmark_unescape_string(bool backslash_escapes, cmark_strbuf *buf,
                            const unsigned char *src, bufsize_t len);
 unsigned char *cmark_clean_url(cmark_mem *mem, cmark_chunk *url);
